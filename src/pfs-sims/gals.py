@@ -1,7 +1,0 @@
-'''
-
-
-module for galaxy catalogs 
-
-
-'''

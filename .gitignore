@@ -160,3 +160,16 @@ cython_debug/
 #  and can be added to the global gitignore or merged into this file.  For a more nuclear
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
+
+# pfs-sims: simulation data, measurements and job logs
+catalogs/
+FS2_PFS/
+output/
+logs/
+*.o[0-9]*
+
+# fiber assignment: code clones and environment (see pfs_co_fa/src_py/readme_setup.md)
+pfs_co_fa/
+pfs_co_fa_mock/
+netflow-env/
+Subaru-PFS/

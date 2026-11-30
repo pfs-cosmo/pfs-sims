@@ -1,0 +1,24 @@
+# catalogue construction (scripts/make_catalogue.py, make_random.py, flux_limit.py, plot_n.py)
+numpy
+scipy
+astropy
+matplotlib
+
+# correlation function (scripts/calc_xi.py, notebooks/measure_xi.ipynb)
+pycorr[corrfunc] @ git+https://github.com/cosmodesi/pycorr
+
+# notebooks
+jupyter
+healpy  # also the survey footprint map (--footprint, --fa)
+colossus  # also the fiducial P(k) of scripts/measure_pk.py
+
+# power spectrum (scripts/measure_pk.py); also install the local copy of PolyBin3D: pip install -e ./PolyBin3D-PFS
+pyfftw
+cython
+setuptools
+
+# earlier notebook versions (notebooks/measure_pk.ipynb, show_pk.ipynb, show_galaxies.ipynb); not installed in venv/
+# nbodykit
+
+# fiber assignment inputs (scripts/make_fa_input.py); the assignment itself runs in netflow-env/, see README
+pyyaml

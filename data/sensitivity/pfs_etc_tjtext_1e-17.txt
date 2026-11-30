@@ -1,0 +1,17 @@
+The following parameters are used with the PFS spectral simulator:
+[1] Template spectrum: Flat in frequency;
+[2] AB mag: 100;
+[3] Wavelength: 550.0;
+[4] Redshift: 0.0;
+[5] (1) Emission line flux: 1e-17, (2) Emission line width 70.0;
+[6] (1) Galactic extinction: 0.0, (2) Effective radius: 0.3;
+[7] Seeing FWHM: 0.8;
+[8] Throughput degradation factor: 0.9;
+[9] Moon zenith angle: 30;
+[10] Moon-target separation: 60;
+[11] Moon phase: 0.15;
+[12] Exposure time: 450;
+[13] Number of exposures: 2;
+[14] Distance from FoV center: 0.5;
+[15] Zenith angle: 35;
+[16] Simulation ID: 20250730-015334-98b92b8b1f7ee513
