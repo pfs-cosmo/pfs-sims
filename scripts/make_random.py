@@ -11,6 +11,13 @@ FA_NCOVER (number of pointings covering them) and FA_COMP (chance of a target at
 get a fibre, as fixed by the pointings alone: from the stacked focal-plane maps written by
 merge_fa.py), from which scripts/measure_pk.py --assigned derives the weights that make them follow
 the assigned sample.
+
+Z and NZ come from all ELGs, which a survey does not have. With --fa the randoms therefore get a second
+set, Z_FAW and NZ_FAW, built from the galaxies with a fibre alone: the redshift of a galaxy with a fibre
+drawn with a probability proportional to its weight FA_WEIGHT, and the density NZ_FAW of the catalogue at
+that redshift. scripts/measure_pk.py --upweight uses these. If the catalogue has inverse-probability weights
+(FA_IIP, from scripts/fa_probability.py), the randoms get the same with those weights, Z_IIP and NZ_IIP, and
+FA_REACH, the chance that a target at their position can get a fibre at all (scripts/measure_pk.py --iip).
 """
 import argparse
 from pathlib import Path
@@ -54,6 +61,16 @@ data = hdulist[1].data
 z = data['Z']
 nz = data['NZ']
 nz_fa = data['NZ_FA'] if 'NZ_FA' in data.names else None
+# galaxies with a fibre and their weights, for the redshifts that a survey can give its randoms
+weighted = 'FA_WEIGHT' in data.names and 'NZ_FAW' in data.names
+if weighted:
+    fibre = np.flatnonzero(data['FA_ASSIGNED'])
+    z_fibre, nz_faw_fibre = np.array(data['Z'][fibre]), np.array(data['NZ_FAW'][fibre])
+    cumulative = np.cumsum(np.array(data['FA_WEIGHT'][fibre], dtype=np.float64))
+iip = weighted and 'FA_IIP' in data.names and 'NZ_IIP' in data.names
+if iip:
+    nz_iip_fibre = np.array(data['NZ_IIP'][fibre])
+    cumulative_iip = np.cumsum(np.array(data['FA_IIP'][fibre], dtype=np.float64))
 Nrand = z.size
 print("Total number of galaxies in the catalogue: {}".format(Nrand))
 hdulist.close()
@@ -82,6 +99,19 @@ for ireal in range(args.nreal):
                                                     *survey.pointings, *focal_plane)
         catalog_table['FA_NCOVER'] = ncover
         catalog_table['FA_COMP'] = comp.astype(np.float32)
+        if weighted:
+            # own stream of random numbers, so that the columns above do not depend on whether this is drawn
+            rng = np.random.default_rng([args.seed, ireal])
+            pick = np.minimum(np.searchsorted(cumulative, rng.random(Nrand)*cumulative[-1], side='right'), len(fibre) - 1)
+            catalog_table['Z_FAW'] = z_fibre[pick].astype(np.float32)
+            catalog_table['NZ_FAW'] = nz_faw_fibre[pick].astype(np.float32)
+        if iip:
+            rng = np.random.default_rng([args.seed, ireal, 1])
+            pick = np.minimum(np.searchsorted(cumulative_iip, rng.random(Nrand)*cumulative_iip[-1], side='right'), len(fibre) - 1)
+            catalog_table['Z_IIP'] = z_fibre[pick].astype(np.float32)
+            catalog_table['NZ_IIP'] = nz_iip_fibre[pick].astype(np.float32)
+            catalog_table['FA_REACH'] = common.reachability(catalog_table['RA'].astype(np.float64), catalog_table['DEC'].astype(np.float64),
+                                                            *survey.pointings, args.fa)[0].astype(np.float32)
 
     # Save to FITS
     catalog_table.write(common.random_path(args.cutout, ireal), format='fits', overwrite=True)

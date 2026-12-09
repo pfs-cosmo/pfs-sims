@@ -43,7 +43,7 @@ python scripts/make_catalogue.py --no-rsd --cutout 30x30deg2_cutout_noRSD   # re
 # 3. random catalogues -> catalogs/30x30deg2_cutout/FS2_PFS_random_XX.fits
 python scripts/make_random.py
 
-# 4. correlation function multipoles in redshift bin 0-4 -> output/30x30deg2_cutout/xi_ell_*.dat
+# 4. correlation function multipoles in redshift bin 0-4 -> output/30x30deg2_cutout/xi_ell_*.dat and .npz
 python scripts/calc_xi.py 0 --nthreads 8
 qsub jobs/calc_xi.sh          # all bins on a PBS cluster
 
@@ -53,10 +53,37 @@ qsub jobs/measure_pk.sh       # all bins on a PBS cluster
 ```
 The power spectrum is measured with the window-deconvolved estimator of PolyBin3D, using the copy in `PolyBin3D-PFS/`
 (`pip install -e ./PolyBin3D-PFS`). The radial integral constraint is included in the normalization, because the randoms
-take their redshifts from the data (`--no-ric` switches it off). The `.npz` file also holds the theory matrix `window`:
+take their redshifts from the data (`--no-ric` switches it off). `make_random.py` draws these redshifts from the
+galaxies of the whole catalogue, so with `--ra-range` the redshift shells are tied over the whole footprint and only
+the mean density over the field itself: the normalization is then the mixture f x (shells tied within the field) +
+(1 - f) x (global integral constraint), with f the share of the field in the catalogue (`ric_fraction` in the `.npz`
+file; `--ric-fraction` sets it by hand, `--n-ric-global` the number of extra Monte Carlo realizations for the second
+term). Where the redshift distribution starts or ends inside the redshift range (0.6 < z < 0.9: no ELGs below
+z = 0.69), the redshift shells at that end hold few or no randoms, which makes the Monte Carlo realizations of the
+normalization noisy; the shells at both ends are merged until each end shell holds `--ric-min-fraction` (0.5%) of
+the randoms. The `.npz` file also holds the theory matrix `window`:
 the expected bandpowers are `window @ concatenate([P_0(k_theory), P_2(k_theory), P_4(k_theory)])`, with the model
 evaluated at the centers `k_theory` of the fine theory bins. The last one or two k-bins absorb power from beyond the
 measured range and should not be used. `tests/validate_measure_pk.py` checks the measurement on lognormal mocks. `notebooks/measure_pk.ipynb` is the earlier nbodykit-based version of the measurement.
+
+The correlation function is measured with pycorr (Landy-Szalay) in bins of 4 Mpc/h up to 200 Mpc/h and 100 bins of mu,
+with the same FKP weights and randoms as the power spectrum; the random-random pairs are counted within each random
+catalogue and summed. The radial integral constraint is modelled here as well (`scripts/xi_pairs.py`): from the randoms,
+`calc_xi.py` computes the matrix that gives the change of the measured multipoles for any correlation function, for
+redshift shells of `--dz-ric` as in `measure_pk.py`, and corrects the multipoles with it (`--no-ric` switches it off).
+- The `.dat` file holds the corrected multipoles and the multipoles as measured; the `.npz` file also xi(s, mu), the
+  normalized pair counts and the matrices.
+- The corrected multipoles take the correlation function itself as the model within the measured range. What is left,
+  from separations beyond it, is in `window`: the expectation of the corrected multipoles is
+  `window @ concatenate([xi_0(s_theory), xi_2(s_theory), xi_4(s_theory)])`, with theory bins up to `--ric-smax`
+  (1000 Mpc/h).
+- The constraint is that of the catalogue as it is made: `make_random.py` draws the redshifts of the randoms from
+  the galaxies of the whole catalogue, so with `--ra-range` the shells are tied over the whole footprint and not over
+  the measured field, and the field is normalized to its own mean density (the usual integral constraint, which is
+  part of the matrix).
+- `tests/validate_xi_ric.py` checks the matrix on lognormal mocks with redshift-space distortions on the survey
+  footprint, measured with randoms of the true selection function and with randoms that take the redshifts of the
+  mock galaxies.
 
 ## Fiber assignment
 The PFS fibre assignment (netflow) is run on the FS2 targets with the code of
@@ -74,9 +101,16 @@ netflow-env/bin/python scripts/run_fa.py              # --resume continues an in
 python scripts/merge_fa.py
 
 # 4. ELG catalogue and randoms on the observed footprint, with the columns FA_ASSIGNED, FA_NCOVER, FA_COMP,
-#    FA_WEIGHT (catalogue only) and NZ_FA
+#    FA_WEIGHT (catalogue only), NZ_FA, NZ_FAW and Z_FAW (randoms only)
 python scripts/make_catalogue.py --cutout fs2_fdfc --fa
 python scripts/make_random.py --cutout fs2_fdfc --fa
+
+# optional, before step 4: further realisations of the assignment (steps 2 and 3 with --seed 1, 2, ...) and the
+# selection probabilities from them -> output/fa/fs2_fdfc/fa_probability.fits, fa_reach.npz.
+# Step 4 then adds the columns FA_PROB, FA_IIP, FA_REACH, NZ_IIP and Z_IIP (randoms only)
+netflow-env/bin/python scripts/run_fa.py --seed 1 --threads 4     # several seeds can run side by side
+python scripts/merge_fa.py --seed 1
+python scripts/fa_probability.py
 ```
 - **Footprint.** The HSC full-depth full-colour window (`data/fdfc_hp_window.fits`, HEALPix), observed with the real
   pointings of the PFS cosmology survey (`pfs_co_fa_mock/mock/data_raw/ppcList.ecsv`). `--footprint` alone applies
@@ -96,11 +130,26 @@ python scripts/make_random.py --cutout fs2_fdfc --fa
   chance to stay without a fibre at its position in the focal plane of that pointing (gaps between the spectrograph
   sectors, the low rim, dead positions; separate stacked maps for the first, second and later pass). Catalogue and
   randoms carry it, so the randoms can follow the geometry of the observed sample.
-- **Individual weights (`FA_WEIGHT`).** The chance to get a fibre also falls with the local density of targets
+- **kNN weights (`FA_WEIGHT`).** The chance to get a fibre also falls with the local density of targets
   (at a coverage of two pointings: 0.77 for a target without another one within 0.013 deg, 0.33 with seven or more),
   so the galaxies with a fibre under-represent dense regions. Each target without a fibre therefore hands its
   `FA_COMP` in equal parts to the four nearest targets with a fibre (any redshift, typically within 0.02 deg), which
-  keep their own (`common.fa_weights`). The weighted galaxies with a fibre then follow all galaxies times `FA_COMP`.
+  keep their own (`common.fa_weights`): a nearest-neighbour upweighting with k = 4 neighbours, called kNN weights
+  here. The weighted galaxies with a fibre then follow all galaxies times `FA_COMP`.
+  `notebooks/show_fa_weights.ipynb` goes through the construction step by step.
+- **Inverse-probability weights (`FA_IIP`).** netflow adds a seeded random offset to the cost of every target, so
+  runs with different seeds are different, equally valid assignments of the same survey. `FA_PROB` is the fraction
+  of the realisations in which a target got a fibre, and `FA_IIP` = 1/`FA_PROB` is the weight of a galaxy with a
+  fibre in the realisation taken as the observation (seed 0). These weights restore every galaxy that can get a
+  fibre; the others (gaps, dead positions, the rim) are accounted for by `FA_REACH` of catalogue and randoms, the
+  chance that a position can be reached at all (`common.reachability`: from the focal-plane positions in the
+  covering pointings, calibrated on the fraction of targets that got a fibre in at least one realisation).
+  `NZ_IIP` and `Z_IIP` are the density and the random redshifts built with these weights.
+- **Redshift distribution without the unobserved galaxies (`NZ_FAW`, `Z_FAW`).** `Z` and `NZ` of the randoms are
+  resampled from all ELGs, which a survey does not have. `NZ_FAW` is the number density of all ELGs estimated from
+  the galaxies with a fibre alone (their redshift histogram with the kNN weights, divided by the mean `FA_COMP`
+  of the targets; it agrees with `NZ` to 0.5% in every redshift bin), and `Z_FAW` of the randoms is the redshift
+  of a galaxy with a fibre drawn in proportion to its weight.
 - **Calibration fibres.** As in the real runs, each pointing needs 400 sky fibres (20 in each of 20 regions of the
   focal plane) and up to 100 flux standards. Sky positions are uniform random points; flux standards are uniform
   random points with the surface density of the real ones as a function of RA (`data/fluxstd_density.dat`).
@@ -122,12 +171,21 @@ python scripts/measure_pk.py 2 --cutout fs2_fdfc --ra-range 300 60 --assigned --
 - `--assigned` uses the galaxies with a fibre, unweighted. The randoms are weighted to follow them: by the fraction
   of galaxies with a fibre as a function of the number of covering pointings and of `FA_COMP`, and by the ratio of the
   redshift distributions of the assigned and of all galaxies. This sample lacks galaxies in dense regions.
-- `--upweight` uses the galaxies with a fibre weighted by `FA_WEIGHT`, and randoms weighted by `FA_COMP`. Use it
+- `--upweight` uses the galaxies with a fibre with their kNN weights (`FA_WEIGHT`), and randoms weighted by `FA_COMP` with the
+  redshifts `Z_FAW` and the density `NZ_FAW`, so nothing in it depends on the galaxies without a fibre. Use it
   with `--theta-cut`: the weights restore the number of galaxies in dense regions, not the pairs closer than the
   distance over which the weights are moved. On the autumn field at 1.2 < z < 1.5 (theta-cut 0.05 deg, mean over
-  0.05 < k < 0.35 h/Mpc) the monopole relative to all ELGs is 0.963 +- 0.004 with `--assigned` and 1.000 +- 0.004
+  0.05 < k < 0.35 h/Mpc) the monopole relative to all ELGs is 0.963 +- 0.004 with `--assigned` and 1.000 +- 0.003
   with `--upweight`; a control sample with fibres drawn at random with the completeness of the pointings gives
   1.003 +- 0.005 with `--assigned`.
+- `--iip` uses the galaxies with a fibre weighted by `FA_IIP`, and randoms weighted by `FA_REACH` with the redshifts
+  `Z_IIP` and the density `NZ_IIP`. Like `--upweight` it uses nothing from the galaxies without a fibre, and it is
+  meant to be used with `--theta-cut`. With 32 realisations and the theta-cut the monopole agrees with that of
+  `--upweight` to 1% or better in all redshift bins and with all ELGs to 1.6% or better (mean of the three patches).
+  Without the cut it is 1-3% low and falls with k, as with `--upweight`: fibres of targets closer than about
+  0.03 deg are not assigned independently, so a weight per galaxy undercounts their pairs (by 37% below 0.003 deg;
+  beyond 0.05 deg the weighted pair count is exact). The shot noise is 20-35% higher than with `--upweight`
+  (`notebooks/show_pk.ipynb`).
 - `--theta-cut` leaves all pairs closer than the given angle out of the estimator and of its expectation
   (`scripts/theta_cut.py`). The close-pair parts of the numerator, the Fisher matrix and the theory matrix are computed
   from pair counts of the galaxies and randoms and subtracted from the mesh-based quantities.
@@ -144,6 +202,78 @@ python scripts/measure_pk.py 2 --cutout fs2_fdfc --ra-range 300 60 --assigned --
   `tests/validate_aic.py` checks it on mocks with an injected angular modulation.
 - `tests/validate_theta_cut.py` checks the pair-count expressions against PolyBin3D (single pairs, the Fisher and
   theory matrices in the limit of no cut) and the whole chain on mocks with a power spectrum known at all k.
+
+### Correlation function of the fibre-assigned sample
+```bash
+# all ELGs, and the galaxies with a fibre with the kNN weights and with the IIP weights; autumn field, redshift bin 2
+python scripts/calc_xi.py 2 --cutout fs2_fdfc --ra-range 300 60 --theta-cut 0.05
+python scripts/calc_xi.py 2 --cutout fs2_fdfc --ra-range 300 60 --theta-cut 0.05 --upweight
+python scripts/calc_xi.py 2 --cutout fs2_fdfc --ra-range 300 60 --theta-cut 0.05 --iip
+```
+- `--ra-range`, `--assigned`, `--upweight`, `--iip` and `--p0` select and weight galaxies and randoms exactly as in
+  `measure_pk.py`. `jobs/calc_xi_local.sh` runs several redshift bins detached from the terminal.
+- `--theta-cut` leaves the pairs closer than the given angle out of the galaxy-galaxy, galaxy-random and
+  random-random counts. Bins of (s, mu) that lose all their pairs (mu close to 1 below about 13 Mpc/h) are left out of
+  the multipoles, which are then normalized to the remaining range of mu. `xi_all_pairs` in the `.npz` file is the
+  result without the cut.
+- Results on the three fields (`notebooks/show_xi.ipynb`): between 8 and 40 Mpc/h the monopole of both weighted
+  samples agrees with that of all ELGs to 1.5% or better in every redshift bin (scatter of the fields 0.3-2%), with
+  or without the cut. Below 8 Mpc/h the cut is needed with either weight: with all pairs the quadrupole of the
+  first bin (s < 4 Mpc/h) is 0.3-0.6 of that of all ELGs. The monopole of the first bin is 1-7% low in all cases.
+- The radial integral constraint changes s^2 xi_l at 100 Mpc/h by 1 to 4 (Mpc/h)^2, which is 7-16% of the monopole
+  around the BAO peak.
+
+## DR1 forecast
+
+Power spectrum multipoles of the first data release and their Gaussian covariance: the fibre assignment is run on the
+pointings that were actually observed, and the galaxies with a fibre are measured.
+
+```bash
+# 1. DR1 pointings from the observing logs of pfs_co_fa (cosmology pointings with science exposures up to --until)
+#    -> output/dr1/ppcList.ecsv; prints the areas
+python scripts/dr1.py --until 2026-07-31
+
+# 2. fibre assignment on these pointings (run "dr1", about 15 min), catalogue and randoms -> catalogs/dr1/
+python scripts/make_fa_input.py --name dr1 --ppc-list output/dr1/ppcList.ecsv
+netflow-env/bin/python scripts/run_fa.py dr1
+python scripts/merge_fa.py dr1
+python scripts/make_catalogue.py --cutout dr1 --fa dr1
+python scripts/make_random.py --cutout dr1 --fa dr1
+
+# 3. clustering signal for the covariance, from the full-survey measurements in output/fs2_fdfc
+#    -> output/dr1/pk_fiducial_<zmin>-<zmax>.dat
+python scripts/dr1_forecast.py fiducial
+
+# 4. power spectrum, window and Gaussian covariance of each piece and redshift bin (hours per run; resumes from its cache)
+setsid nohup jobs/dr1_local.sh > logs/dr1/dr1_local.log 2>&1 < /dev/null &
+
+# 5. bandpowers, errors, signal-to-noise -> output/dr1/forecast_<zmin>-<zmax>.npz and .png;
+#    notebooks/show_dr1_forecast.ipynb shows the results
+python scripts/dr1_forecast.py report
+
+# 6. correlation function multipoles of each piece and redshift bin (about a minute per run), then the two pieces
+#    combined -> output/dr1/xi_ell_<zmin>-<zmax>_dr1.dat and .npz
+jobs/dr1_xi_local.sh > logs/dr1/dr1_xi_local.log 2>&1
+python scripts/dr1_forecast.py xi
+```
+
+- DR1 has two pieces, in the spring field (RA 129-148) and in the autumn field. They are thin strips (about 2.4 deg
+  wide) in independent volumes of the mock; they are measured separately (`--ra-range 100 177` and `300 60`) and
+  combined by inverse-variance weighting.
+- The sample is the galaxies with a fibre with their kNN weights (`--upweight --theta-cut 0.05`, see above). The report
+  compares its bandpowers with those of all ELGs of the full survey mock measured with the same cut (`pk`, not
+  `pk_all_pairs`: the cut lowers the monopole by a nearly constant amount).
+- `measure_pk.py --n-cov N --pk-cov FILE` computes the covariance with PolyBin3D for the mask, weights and radial
+  integral constraint of the sample, for the clustering signal in `FILE` plus the shot noise. It has no non-Gaussian
+  terms (trispectrum, super-sample covariance). `tests/validate_cov.py` checks it against the scatter of 300 Gaussian
+  mocks in a thin strip.
+- The correlation function (`calc_xi.py --upweight --theta-cut 0.05`, corrected for the radial integral constraint)
+  has no covariance yet. The pieces are combined with their number of pairs at each separation as weight. All ELGs
+  under the DR1 pointings are measured as well, with the FKP weights of the sample (`--p0 4190`, tag `fkpmatched`):
+  they share its volume, so the difference shows the effect of the fibre assignment without cosmic variance. On DR1
+  the correction for the radial integral constraint is as large as the BAO feature around 100 Mpc/h; compare a model
+  through `window` of the `.npz` file.
+- Not included: redshift failures, line misidentification and ancillary targets.
 
 ## Contribution
 Please contribute by through forking, as described in https://docs.github.com/en/get-started/exploring-projects-on-github/contributing-to-a-project

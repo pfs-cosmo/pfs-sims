@@ -18,6 +18,15 @@ catalogue still holds all ELGs of the region and gets these columns:
                  (common.fa_weights). Weighted this way, the galaxies with a fibre follow all galaxies times
                  FA_COMP, also where the density of targets lowered the chance to get a fibre.
     NZ_FA        number density of the assigned ELGs at its redshift (NZ is that of all ELGs)
+    NZ_FAW       number density of all ELGs at its redshift as a survey can estimate it, i.e. from the galaxies
+                 with a fibre alone: their histogram weighted by FA_WEIGHT, divided by the mean FA_COMP of the
+                 targets. measure_pk.py --upweight uses it in place of NZ.
+If scripts/fa_probability.py has been run on several netflow realisations of the run, the catalogue also gets
+    FA_PROB      fraction of the realisations in which the galaxy got a fibre
+    FA_IIP       individual inverse probability weight of a galaxy with a fibre: 1/FA_PROB (zero without a fibre)
+    FA_REACH     chance that a target at its position can get a fibre at all (common.reachability). Weighted by
+                 FA_IIP, the galaxies with a fibre follow all galaxies times FA_REACH.
+    NZ_IIP       as NZ_FAW, from the weights FA_IIP and the mean FA_REACH of the targets (measure_pk.py --iip)
 """
 import argparse
 from pathlib import Path
@@ -118,12 +127,31 @@ else:
     fa_weight[rows[covered]] = common.fa_weights(np.array(fa["RA"])[covered], np.array(fa["DEC"])[covered],
                                                  np.array(fa["ASSIGNED"])[covered], fa_comp[rows[covered]],
                                                  neighbours=args.fa_weight_neighbours)
-    mask = (fa_ncover > 0) & (z_gal > zmin) & (z_gal < zmax)
+    region = fa_ncover > 0
     if args.ra_range is not None:
-        mask &= common.in_ra_range(ra_gal, args.ra_range)
+        region &= common.in_ra_range(ra_gal, args.ra_range)
     if args.dec_range is not None:
-        mask &= (dec_gal > dec_min) & (dec_gal < dec_max)
+        region &= (dec_gal > dec_min) & (dec_gal < dec_max)
+    # mean expected completeness of the targets of the region, whatever their redshift (known without redshifts)
+    fa_comp_mean = fa_comp[region].mean()
+    # selection probabilities from repeated fibre assignment (fa_probability.py), if there are any
+    fa_prob = None
+    if common.fa_probability_path(args.fa).is_file():
+        prob = Table.read(common.fa_probability_path(args.fa))
+        if not np.array_equal(prob["TARGET_ROW"], rows):
+            raise SystemExit("{} lists other targets than the fiber-assignment result.".format(common.fa_probability_path(args.fa)))
+        if args.fa_seed not in [int(seed) for seed in str(prob.meta["SEEDS"]).split()]:
+            raise SystemExit("The realisation --fa-seed {} is not among those of {}.".format(args.fa_seed, common.fa_probability_path(args.fa)))
+        fa_prob, fa_reach = np.zeros(len(data)), np.zeros(len(data))
+        fa_prob[rows] = np.array(prob["NASSIGNED"])/prob.meta["NREAL"]
+        fa_reach[rows] = common.reachability(np.array(fa["RA"]), np.array(fa["DEC"]), *survey.pointings, args.fa)[0]
+        fa_iip = np.where(fa_assigned, 1.0/np.maximum(fa_prob, 1.0/prob.meta["NREAL"]), 0.0)
+        fa_reach_mean = fa_reach[region].mean()
+        print("Selection probabilities from {} netflow realisations".format(prob.meta["NREAL"]))
+    mask = region & (z_gal > zmin) & (z_gal < zmax)
     fa_ncover, fa_assigned, fa_comp, fa_weight = fa_ncover[mask], fa_assigned[mask], fa_comp[mask], fa_weight[mask]
+    if fa_prob is not None:
+        fa_prob, fa_iip, fa_reach = fa_prob[mask], fa_iip[mask], fa_reach[mask]
 ra_gal, dec_gal, z_gal = ra_gal[mask], dec_gal[mask], z_gal[mask]
 id_gal = id_gal[mask]
 flux_o2 = flux_o2[mask]
@@ -134,6 +162,8 @@ ra_gal_elg, dec_gal_elg, z_gal_elg = ra_gal[elg_sel], dec_gal[elg_sel], z_gal[el
 id_gal_elg = id_gal[elg_sel]
 if args.fa is not None:
     fa_ncover_elg, fa_assigned_elg, fa_comp_elg, fa_weight_elg = fa_ncover[elg_sel], fa_assigned[elg_sel], fa_comp[elg_sel], fa_weight[elg_sel]
+    if fa_prob is not None:
+        fa_prob_elg, fa_iip_elg, fa_reach_elg = fa_prob[elg_sel], fa_iip[elg_sel], fa_reach[elg_sel]
 hdulist.close()
 
 # compute number density
@@ -170,6 +200,27 @@ if args.fa is not None:
     catalog_table['FA_COMP'] = fa_comp_elg.astype(np.float32)
     catalog_table['FA_WEIGHT'] = fa_weight_elg.astype(np.float32)
     catalog_table['NZ_FA'] = splev(z_gal_elg, splrep(zcent, nz_fa/dV)).astype(np.float32)
+    # density of all ELGs from the galaxies with a fibre alone: their weights add up to the FA_COMP of all ELGs
+    nz_faw, _ = np.histogram(z_gal_elg[fa_assigned_elg], bins=zbins, weights=fa_weight_elg[fa_assigned_elg])
+    nz_faw = nz_faw/fa_comp_mean/dV
+    catalog_table['NZ_FAW'] = splev(z_gal_elg, splrep(zcent, nz_faw)).astype(np.float32)
+    print("Number density from the weighted galaxies with a fibre / from all ELGs: mean {:.4f}, range {:.3f}-{:.3f} over the redshift bins "
+          "(mean FA_COMP of the targets {:.4f}, of the ELGs {:.4f})".format(nz_faw.sum()/nz_elg.sum(), (nz_faw[nz_elg > 0]/nz_elg[nz_elg > 0]).min(), (nz_faw[nz_elg > 0]/nz_elg[nz_elg > 0]).max(),
+                                                                         fa_comp_mean, fa_comp_elg.mean()))
+    if fa_prob is not None:
+        nz_iip, _ = np.histogram(z_gal_elg[fa_assigned_elg], bins=zbins, weights=fa_iip_elg[fa_assigned_elg])
+        nz_iip = nz_iip/fa_reach_mean/dV
+        catalog_table['FA_PROB'] = fa_prob_elg.astype(np.float32)
+        catalog_table['FA_IIP'] = fa_iip_elg.astype(np.float32)
+        catalog_table['FA_REACH'] = fa_reach_elg.astype(np.float32)
+        catalog_table['NZ_IIP'] = splev(z_gal_elg, splrep(zcent, nz_iip)).astype(np.float32)
+        w = fa_iip_elg[fa_assigned_elg]
+        print("Inverse-probability weights of the ELGs with a fibre: sum / number of ELGs that got a fibre at least once = {:.4f}, "
+              "sum / sum of FA_REACH of all ELGs = {:.4f}, <w^2>/<w>^2 = {:.3f}, range {:.2f}-{:.2f}".format(
+                  w.sum()/np.sum(fa_prob_elg > 0), w.sum()/fa_reach_elg.sum(), np.mean(w**2)/np.mean(w)**2, w.min(), w.max()))
+        print("Number density from the galaxies with a fibre and these weights / from all ELGs: mean {:.4f}, range {:.3f}-{:.3f} over the redshift bins "
+              "(mean FA_REACH of the targets {:.4f}, of the ELGs {:.4f})".format(nz_iip.sum()/nz_elg.sum(), (nz_iip[nz_elg > 0]/nz_elg[nz_elg > 0]).min(),
+                                                                              (nz_iip[nz_elg > 0]/nz_elg[nz_elg > 0]).max(), fa_reach_mean, fa_reach_elg.mean()))
     print("Targets with a fibre: {} of {} ({:.1%})".format(fa_assigned.sum(), fa_assigned.size, fa_assigned.mean()))
     print("ELGs with a fibre: {} of {} ({:.1%})".format(fa_assigned_elg.sum(), fa_assigned_elg.size, fa_assigned_elg.mean()))
     print("Weights of the ELGs with a fibre: sum / sum of FA_COMP of all ELGs = {:.4f}, <w^2>/<w>^2 = {:.3f}, range {:.2f}-{:.2f}".format(

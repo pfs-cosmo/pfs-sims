@@ -355,6 +355,70 @@ def stack_focal_plane(ra, dec, assigned_ppc, ppc_index, ppc_ra, ppc_dec, ncell=F
     return edges, n_free, n_got
 
 
+def fa_probability_path(run=DEFAULT_FA_RUN):
+    """Table with the number of netflow realisations that gave each target a fibre (written by fa_probability.py)."""
+    return FA_DIR / run / "fa_probability.fits"
+
+
+def fa_reach_path(run=DEFAULT_FA_RUN):
+    """Stacked focal-plane maps of where a target can get a fibre at all (written by fa_probability.py)."""
+    return FA_DIR / run / "fa_reach.npz"
+
+
+def load_reach(run=DEFAULT_FA_RUN, min_targets=50):
+    """Cell edges [deg] and the fraction of targets that a pointing can give a fibre at all, across the focal
+    plane: of the targets at a position in the field of view, the fraction that this pointing gave a fibre in at
+    least one of the netflow realisations. It is below one in the gaps between the spectrograph sectors, at dead
+    positions and at the rim. Cells with fewer than min_targets take the value of the nearest cell that has enough.
+    The map has a leading axis of length one, so that expected_completeness(ra, dec, ppc_ra, ppc_dec, *load_reach())
+    returns the chance that at least one of the pointings covering a position can reach it."""
+    from scipy.ndimage import distance_transform_edt
+
+    f = np.load(fa_reach_path(run))
+    good = f["n_cover"] >= min_targets
+    reach = np.where(good, f["n_reach"]/np.maximum(f["n_cover"], 1.0), 0.0)
+    reach = reach[tuple(distance_transform_edt(~good, return_distances=False, return_indices=True))]
+    return f["edges"], reach[None]
+
+
+def reach_calibration(model, ncover, reached, nbins=20, min_per_bin=5000):
+    """Calibration of the reachable fraction from the focal-plane maps on the targets: for each number of covering
+    pointings, the fraction of targets that got a fibre in at least one realisation (reached) in quantile bins
+    of the value from the maps (model). Returns the coverage levels and, per level, the bin means of the model
+    and the fractions, padded to nbins by repeating the last bin."""
+    levels = np.unique(ncover[ncover > 0])
+    x, y = np.zeros((len(levels), nbins)), np.zeros((len(levels), nbins))
+    for i, n in enumerate(levels):
+        s = ncover == n
+        nb = int(np.clip(s.sum()//min_per_bin, 1, nbins))
+        q = np.quantile(model[s], np.linspace(0.0, 1.0, nb + 1))
+        b = np.clip(np.searchsorted(q, model[s], side="right") - 1, 0, nb - 1)
+        count = np.bincount(b, minlength=nb)
+        xs = np.bincount(b, weights=model[s], minlength=nb)[count > 0]/count[count > 0]
+        ys = np.bincount(b, weights=reached[s].astype(np.float64), minlength=nb)[count > 0]/count[count > 0]
+        x[i], y[i] = np.pad(xs, (0, nbins - len(xs)), mode="edge"), np.pad(ys, (0, nbins - len(ys)), mode="edge")
+    return levels, x, y
+
+
+def reachability(ra, dec, ppc_ra, ppc_dec, run=DEFAULT_FA_RUN):
+    """Chance that a target at (RA, Dec) can get a fibre at all, and the number of pointings covering it.
+
+    One minus the product, over the covering pointings, of the chance that a pointing cannot reach its position
+    in the focal plane (load_reach), calibrated per number of covering pointings on the fraction of targets that
+    got a fibre in at least one netflow realisation (fa_probability.py). This is what the randoms of a sample
+    with inverse-probability weights have to follow: the weights restore every target that can get a fibre,
+    and no weight restores the others."""
+    model, ncover = expected_completeness(ra, dec, ppc_ra, ppc_dec, *load_reach(run))
+    f = np.load(fa_reach_path(run))
+    levels, out = f["cal_levels"], np.zeros(model.shape)
+    for n in np.unique(ncover[ncover > 0]):
+        # a coverage without calibration: as the highest one below it
+        i = max(np.searchsorted(levels, n, side="right") - 1, 0)
+        s = ncover == n
+        out[s] = np.interp(model[s], f["cal_x"][i], f["cal_y"][i])
+    return out, ncover
+
+
 def fa_focal_plane_path(run=DEFAULT_FA_RUN, seed=0):
     """Stacked focal-plane maps of a fiber-assignment run (written by merge_fa.py)."""
     return FA_DIR / run / "fa_focal_plane_v{}.npz".format(seed)

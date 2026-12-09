@@ -13,6 +13,36 @@ with k_th the centers of the theory bins. Outputs, in output/<cutout>/:
 The Monte Carlo realizations of the Fisher/theory matrices are cached in output/<cutout>/pk_cache/,
 so an interrupted run resumes and --n-fisher can be increased later.
 
+Sparse redshift bins. Where the redshift distribution starts or ends inside the redshift range (0.6 < z < 0.9: no
+ELGs below z = 0.69), the bins of the radial constraint at that end hold few or no randoms. The average over such
+a bin divides by a sum of tails of the painted density that can be close to zero, which makes the Monte Carlo
+realizations of the Fisher matrix noisy (in one case by tens of percent at k > 0.1 h/Mpc). The bins at both ends
+are therefore merged until each end bin holds --ric-min-fraction of the randoms.
+
+Radial integral constraint of one field. make_random.py draws the redshifts of the randoms from the galaxies of
+the whole catalogue. With --ra-range the density in a redshift shell is therefore tied to the data of all fields,
+of which the measured field holds the share f (of the weight of the randoms), and the field is normalized to its
+own mean density. The other fields are independent volumes, and the variance of a shell mean scales inversely with
+the area, so the covariance of the measured density field is the mixture
+
+    f * (shells tied within the field) + (1 - f) * (global integral constraint of the field only),
+
+which scripts/calc_xi.py confirms to 1% of the effect with the sums over the whole catalogue. The Fisher and theory
+matrices are linear in that covariance, so they are the same mixture: besides the realizations with the radial
+constraint, --n-ric-global realizations with the global constraint are computed with the same random fields, and
+(1 - f) times their mean difference is added. Without --ra-range f = 1. --ric-fraction sets f by hand (1 for
+randoms that take their redshifts from the galaxies of the field itself). The covariance of --n-cov is that of the
+constraint within the field (f = 1).
+
+Covariance. --n-cov N --pk-cov FILE adds the Gaussian covariance of the bandpowers for the mask, weights and
+integral constraints of the sample: the covariance of the numerator for a clustering signal with the multipoles
+given in FILE (columns k, P0, P2, P4; without shot noise) plus the shot noise of the sample, from N Monte Carlo
+realizations. The .npz file then holds cov_num (numerator), cov (unwindowed bandpowers, F^-1 cov_num F^-T) and
+cov_fkp (windowed FKP bandpowers), ordered like the bandpowers: all k-bins of l = 0, then l = 2, ... There are
+no non-Gaussian terms (trispectrum, super-sample covariance) in it. With --theta-cut, cov_num is still that of
+the numerator with all pairs (the pairs left out are a negligible part of its variance), normalized with the
+Fisher matrix of the estimator without the close pairs.
+
 Fibre assignment. --assigned measures the galaxies with a fibre (column FA_ASSIGNED of a catalogue made
 with make_catalogue.py --fa). The randoms are then weighted to follow that sample: by the fraction of
 galaxies with a fibre among those covered by the same number of pointings (FA_NCOVER), and by the ratio
@@ -27,7 +57,14 @@ stands for its own expected completeness from the pointings (FA_COMP) plus a sha
 without a fibre around it. The weighted sample then follows all galaxies times FA_COMP, so the randoms are
 weighted by FA_COMP alone. This undoes the lower chance to get a fibre where targets are dense, which
 otherwise lowers the clustering amplitude of the sample; the weights move within about 0.02 deg, so they are
-meant to be used together with --theta-cut.
+meant to be used together with --theta-cut. This mode uses only what a survey has: the redshifts of the
+randoms (Z_FAW) and the number density (NZ_FAW) are those built from the weighted galaxies with a fibre, not
+Z and NZ, which come from all ELGs.
+
+--iip is the same with weights measured instead of constructed: FA_IIP is the inverse of the fraction of
+netflow realisations (run_fa.py --seed, fa_probability.py) in which the galaxy got a fibre. These weights restore
+every galaxy that can get a fibre, so the randoms are weighted by FA_REACH, the chance that a position can be
+reached at all; redshifts of the randoms and number density are Z_IIP and NZ_IIP.
 
 Angular integral constraint. Fibre assignment gives every pointing the same number of fibres, which evens
 out the projected density of the sample. --aic-nside N ties the mean density of the randoms to the data in
@@ -57,6 +94,14 @@ _Z_TABLE = np.linspace(0.0, 4.0, 40001)
 _CHI_TABLE = None
 
 
+# redshift and number-density columns of (catalogue, randoms) for --upweight: built from the weighted galaxies with a fibre
+# (--upweight: weights FA_WEIGHT from the neighbours, randoms follow FA_COMP; --iip: inverse-probability weights FA_IIP
+# from repeated fibre assignment, randoms follow FA_REACH)
+UPWEIGHT_COLUMNS = {True: ({'nz_column': 'NZ_FAW'}, {'z_column': 'Z_FAW', 'nz_column': 'NZ_FAW'}),
+                    'iip': ({'nz_column': 'NZ_IIP', 'weight_column': 'FA_IIP', 'comp_column': 'FA_REACH'},
+                            {'z_column': 'Z_IIP', 'nz_column': 'NZ_IIP', 'weight_column': 'FA_IIP', 'comp_column': 'FA_REACH'})}
+
+
 def comoving_distance(z):
     """Comoving distance [Mpc/h] (interpolated)."""
     global _CHI_TABLE
@@ -65,24 +110,29 @@ def comoving_distance(z):
     return np.interp(z, _Z_TABLE, _CHI_TABLE)
 
 
-def load_sample(path, zmin, zmax, ra_range=None):
+def load_sample(path, zmin, zmax, ra_range=None, z_column='Z', nz_column='NZ', weight_column='FA_WEIGHT', comp_column='FA_COMP'):
     """Objects of a catalogue/random file with zmin <= Z < zmax: positions [Mpc/h], redshift, n(z) and weights.
 
     ra_range = (min, max) [deg] selects a range in RA (min > max: through RA = 0). The fibre-assignment
     columns FA_ASSIGNED, FA_NCOVER, FA_COMP, FA_WEIGHT and NZ_FA are returned as 'assigned', 'ncover', 'geo',
-    'fa_weight' and 'nz_fa' if present."""
+    'fa_weight' and 'nz_fa' if present. z_column and nz_column name the columns with the redshift and the
+    number density (Z_FAW and NZ_FAW: those built from the weighted galaxies with a fibre); weight_column and
+    comp_column name the columns returned as 'fa_weight' and 'geo' (FA_IIP and FA_REACH for --iip)."""
     with fits.open(path) as hdulist:
         data = hdulist[1].data
-        sel = (data['Z'] >= zmin) & (data['Z'] < zmax)
+        for name in (z_column, nz_column):
+            if name not in data.names:
+                raise SystemExit("{} has no column {}; make the catalogue and the randoms again with --fa.".format(path, name))
+        sel = (data[z_column] >= zmin) & (data[z_column] < zmax)
         if ra_range is not None:
             sel &= common.in_ra_range(data['RA'], ra_range)
         ra, dec = np.radians(data['RA'][sel].astype(np.float64)), np.radians(data['DEC'][sel].astype(np.float64))
-        z = data['Z'][sel].astype(np.float64)
-        nz = data['NZ'][sel].astype(np.float64)
+        z = data[z_column][sel].astype(np.float64)
+        nz = data[nz_column][sel].astype(np.float64)
         # optional completeness/systematics weight
         w = data['WEIGHT'][sel].astype(np.float64) if 'WEIGHT' in data.names else np.ones(len(z))
-        extra = {key: np.array(data[name][sel]) for key, name in (('assigned', 'FA_ASSIGNED'), ('ncover', 'FA_NCOVER'), ('geo', 'FA_COMP'),
-                                                                        ('fa_weight', 'FA_WEIGHT'), ('nz_fa', 'NZ_FA'))
+        extra = {key: np.array(data[name][sel]) for key, name in (('assigned', 'FA_ASSIGNED'), ('ncover', 'FA_NCOVER'), ('geo', comp_column),
+                                                                        ('fa_weight', weight_column), ('nz_fa', 'NZ_FA'))
                  if name in data.names}
     unit = np.array([np.cos(dec)*np.cos(ra), np.cos(dec)*np.sin(ra), np.sin(dec)]).T
     return {'pos': unit*comoving_distance(z)[:, None], 'z': z, 'nz': nz, 'w': w, **extra}
@@ -136,22 +186,27 @@ def load_bin(cutout, zmin, zmax, nrand, P0, ra_range=None, assigned=False, upwei
     """Data and (concatenated) randoms of a redshift bin, with FKP weights.
 
     With assigned, the data are the galaxies with a fibre and the randoms are weighted to follow them. With
-    upweight, the galaxies with a fibre carry their weights FA_WEIGHT and follow randoms weighted by FA_COMP."""
-    data = load_sample(common.catalogue_path(cutout), zmin, zmax, ra_range)
-    rands = [load_sample(common.random_path(cutout, i), zmin, zmax, ra_range) for i in range(nrand)]
+    upweight, the galaxies with a fibre carry their weights FA_WEIGHT and follow randoms weighted by FA_COMP;
+    redshifts of the randoms and number densities are then those built from the weighted galaxies with a fibre."""
+    columns = UPWEIGHT_COLUMNS[upweight] if upweight else ({}, {})
+    data = load_sample(common.catalogue_path(cutout), zmin, zmax, ra_range, **columns[0])
+    rands = [load_sample(common.random_path(cutout, i), zmin, zmax, ra_range, **columns[1]) for i in range(nrand)]
     rand = {key: np.concatenate([r[key] for r in rands]) for key in rands[0]}
     if upweight:
         if 'fa_weight' not in data or 'geo' not in rand:
-            raise SystemExit("--upweight needs the column FA_WEIGHT in the catalogue and FA_COMP in the randoms; make them with --fa.")
+            raise SystemExit("The weighted sample needs the column {weight_column} in the catalogue and {comp_column} in the randoms; "
+                             "make them with --fa.".format(**{'weight_column': 'FA_WEIGHT', 'comp_column': 'FA_COMP', **columns[0]}))
         n_all, expected = len(data['z']), data['geo'].sum()
         data = {key: value[data['assigned']] for key, value in data.items()}
         data['w'] = data['w']*data['fa_weight']
         rand['w'] = rand['w']*rand['geo']
-        # density of the weighted sample: that of all galaxies times the expected completeness
+        # density of the weighted sample: that of all galaxies (as estimated from the weighted sample) times the expected completeness
         for cat in (data, rand):
             cat['nz'] = cat['nz']*cat['geo']
-        print("weights of the %d galaxies with a fibre (of %d): sum / sum of FA_COMP of all galaxies = %.4f, <w^2>/<w>^2 = %.3f, range %.2f-%.2f"
-              % (len(data['z']), n_all, data['w'].sum()/expected, np.mean(data['w']**2)/np.mean(data['w'])**2, data['w'].min(), data['w'].max()))
+        # (the comparison with all galaxies is a check that only a mock allows; nothing else here uses the galaxies without a fibre)
+        print("weights of the %d galaxies with a fibre (of %d): sum / sum of %s of all galaxies = %.4f, <w^2>/<w>^2 = %.3f, range %.2f-%.2f"
+              % (len(data['z']), n_all, columns[0].get('comp_column', 'FA_COMP'), data['w'].sum()/expected, np.mean(data['w']**2)/np.mean(data['w'])**2,
+                 data['w'].min(), data['w'].max()))
         inside = rand['w'] > 0
         rand = {key: value[inside] for key, value in rand.items()}
     elif assigned:
@@ -179,7 +234,7 @@ def load_bin(cutout, zmin, zmax, nrand, P0, ra_range=None, assigned=False, upwei
 
 def mock_sample(cutout, index, zmin, zmax, P0, n_target, rng, ra_range=None, assigned=False, upweight=False):
     """Unclustered mock of the galaxy sample of load_bin, drawn from random catalogue number index."""
-    mock = load_sample(common.random_path(cutout, index), zmin, zmax, ra_range)
+    mock = load_sample(common.random_path(cutout, index), zmin, zmax, ra_range, **(UPWEIGHT_COLUMNS[upweight][1] if upweight else {}))
     if upweight:
         keep = rng.random(len(mock['z'])) < mock['geo']*n_target/mock['geo'].sum()
         mock = {key: value[keep] for key, value in mock.items()}
@@ -252,6 +307,24 @@ def radial_edges(zmin, zmax, dz, open_ends=True):
     if open_ends:
         r_edges[0], r_edges[-1] = 0.0, np.inf
     return r_edges
+
+
+def merge_sparse_shells(r_edges, rand, min_fraction):
+    """Radial bins with the bins at both ends merged until each end bin holds min_fraction of the randoms (by their
+    weights without FKP weights), and the numbers of bins merged away at the two ends.
+
+    A bin with few or no randoms (where the redshift distribution starts or ends inside the redshift range) has a
+    painted background density that is mostly the tails of its neighbours and of the deconvolved mass-assignment
+    kernel; their sum can be close to zero, and the average over the bin then amplifies the noise of the Monte
+    Carlo realizations of the Fisher and theory matrices."""
+    index = np.clip(np.searchsorted(r_edges, np.linalg.norm(rand['pos'], axis=1), side='right') - 1, 0, len(r_edges) - 2)
+    share = np.bincount(index, weights=rand['w'], minlength=len(r_edges) - 1)/rand['w'].sum()
+    lo, hi = 0, len(share) - 1
+    while share[:lo+1].sum() < min_fraction and lo < hi - 1:
+        lo += 1
+    while share[hi:].sum() < min_fraction and hi > lo + 1:
+        hi -= 1
+    return np.concatenate([r_edges[:1], r_edges[lo+1:hi+1], r_edges[-1:]]), (lo, len(share) - 1 - hi)
 
 
 def effective_redshift(rand):
@@ -371,6 +444,11 @@ def file_signature(path, assigned=False, upweight=False):
     h = hashlib.sha1()
     with fits.open(path) as hdulist:
         data = hdulist[1].data
+        if upweight:
+            # the redshift is Z_FAW where the file has it (randoms), Z otherwise (catalogue); the density is NZ_FAW
+            names = ['RA', 'DEC', 'Z_FAW' if 'Z_FAW' in data.names else 'Z', 'NZ_FAW', 'WEIGHT', 'FA_ASSIGNED', 'FA_COMP', 'FA_WEIGHT']
+        if upweight == 'iip':
+            names = ['RA', 'DEC', 'Z_IIP' if 'Z_IIP' in data.names else 'Z', 'NZ_IIP', 'WEIGHT', 'FA_ASSIGNED', 'FA_REACH', 'FA_IIP']
         for name in names:
             if name in data.names:
                 h.update(name.encode())
@@ -383,7 +461,8 @@ def cache_key(args, zmin, zmax, k_edges, k_theory, files):
     return dict(zbin=[zmin, zmax], k_edges=np.round(k_edges, 10).tolist(), k_theory=np.round(k_theory, 10).tolist(), lmax=args.lmax,
                 wide_angle=args.wide_angle, ric=not args.no_ric, dz_ric=args.dz_ric, ric_open_ends=True, split_randoms=4, p0=args.p0, pad=args.pad,
                 nrand=args.nrand, ra_range=args.ra_range, assigned=args.assigned, aic_nside=args.aic_nside, files=files,
-                **({'upweight': True} if args.upweight else {}))
+                **({'upweight': args.upweight} if args.upweight else {}),
+                **({'ric_merged': list(args.ric_merged), 'ric_min_fraction': args.ric_min_fraction} if any(getattr(args, 'ric_merged', (0, 0))) else {}))
 
 
 def cache_digest(key):
@@ -400,6 +479,47 @@ def cached(path, func):
     np.savez(path + '.tmp.npz', *out)
     os.replace(path + '.tmp.npz', path)
     return out
+
+
+def global_constraint(pspec):
+    """Context in which the pointing matrix of pspec has the global integral constraint in place of the radial one
+    (with an angular constraint: that alone, which contains the global one)."""
+    import contextlib
+
+    @contextlib.contextmanager
+    def switch():
+        saved = pspec.add_RIC, pspec.add_GIC
+        pspec.add_RIC, pspec.add_GIC = False, not getattr(pspec, 'add_AIC', False)
+        try:
+            yield
+        finally:
+            pspec.add_RIC, pspec.add_GIC = saved
+    return switch()
+
+
+def monte_carlo_global(pspec, fields, cache_dir, n_global, k_theory, lmax_theory, wide_angle=False):
+    """Fisher and theory matrices with the global integral constraint in place of the radial one, for the first
+    n_global random fields of monte_carlo (same seeds and parts of the randoms, so that the differences to those
+    realizations carry little Monte Carlo noise)."""
+    fishers, theories = [], []
+    with global_constraint(pspec):
+        for i in range(n_global):
+            t = time.time()
+            a, b = ('A', 'B') if i % 2 == 0 else ('B', 'A')
+            masks = dict(maskA=fields['mask_'+a], maskB=fields['mask_'+b], maskA_IC=fields['mask_IC_'+a], maskB_IC=fields['mask_IC_'+b])
+            fish, theory = cached(os.path.join(cache_dir, 'fisher_global%d.npz' % i),
+                                  lambda: pspec.compute_theory_contribution(int(1e5) + i, k_theory, lmax_theory=lmax_theory, include_wideangle=wide_angle, **masks))
+            fishers.append(fish)
+            theories.append(theory)
+            print("Fisher and theory matrix with the global constraint %d/%d: %.0f s" % (i+1, n_global, time.time()-t), flush=True)
+    return np.array(fishers), np.array(theories)
+
+
+def field_fraction(cutout, zmin, zmax, ra_range, nrand, P0, assigned=False, upweight=False):
+    """Share of the field ra_range in the weight of the randoms of the whole catalogue (without FKP weights)."""
+    _, whole = load_bin(cutout, zmin, zmax, nrand, P0, assigned=assigned, upweight=upweight)
+    inside = common.in_ra_range(np.degrees(np.arctan2(whole['pos'][:, 1], whole['pos'][:, 0])) % 360.0, ra_range)
+    return whole['w'][inside].sum()/whole['w'].sum()
 
 
 def monte_carlo(pspec, fields, cache_dir, n_fisher, n_shot, k_theory, lmax_theory, wide_angle=False):
@@ -427,6 +547,25 @@ def monte_carlo(pspec, fields, cache_dir, n_fisher, n_shot, k_theory, lmax_theor
     return np.array(fishers), np.array(theories), np.array(shots)
 
 
+def load_pk_cov(path, lmax):
+    """Multipoles of the clustering signal for the covariance: [k, P0, P2, ...] up to lmax, from a file with columns k, P0, P2, P4."""
+    columns = np.loadtxt(path, unpack=True)
+    return [np.ascontiguousarray(c) for c in columns[:2 + lmax//2]]
+
+
+def monte_carlo_covariance(pspec, cache_dir, n_cov, pk_cov):
+    """Gaussian covariance of the numerator (signal pk_cov = [k, P0, P2, ...] plus the shot noise of mask_shot),
+    one estimate per independent random field. The cache files carry a hash of pk_cov."""
+    os.makedirs(cache_dir, exist_ok=True)
+    digest = hashlib.sha1(np.ascontiguousarray(np.round(np.array(pk_cov), 6)).tobytes()).hexdigest()[:8]
+    covs = []
+    for i in range(n_cov):
+        t = time.time()
+        covs.append(cached(os.path.join(cache_dir, 'cov_%s_%d.npz' % (digest, i)), lambda: pspec.compute_covariance_contribution(int(2e5) + i, pk_cov))[0])
+        print("covariance %d/%d: %.0f s" % (i+1, n_cov, time.time()-t), flush=True)
+    return np.array(covs)
+
+
 def close_pairs(data, rand, alpha, theta_cut, k_edges, k_theory, lmax, cache_dir, nthreads=1, dr=0.2):
     """Contribution of the pairs closer than theta_cut [deg] to the numerator, the Fisher matrix and the theory matrix.
 
@@ -444,8 +583,10 @@ def close_pairs(data, rand, alpha, theta_cut, k_edges, k_theory, lmax, cache_dir
     return {'numerator': tc.numerator_correction(moments_dd, r, k_edges, lmax), 'fisher': fisher, 'theory': theory, 'npairs': np.array(npairs)}
 
 
-def assemble(Pk_num, fishers, theories, shot_num, pspec, fields, close=None):
+def assemble(Pk_num, fishers, theories, shot_num, pspec, fields, close=None, covs=None):
     """Combine numerator, shot noise and Monte Carlo averages into bandpowers and the window matrix.
+
+    covs: output of monte_carlo_covariance; adds the covariance of the bandpowers.
 
     close: output of close_pairs. Its terms are subtracted from the numerator, the Fisher matrices and the
     theory matrix, whose theory bins it may extend beyond those of the mesh-based matrix."""
@@ -478,6 +619,13 @@ def assemble(Pk_num, fishers, theories, shot_num, pspec, fields, close=None):
     fisher_ideal = fields['norm']*pspec.compute_fisher_ideal(discreteness_correction=True, Pk_fid=None)
     out['pk_fkp'] = np.linalg.solve(fisher_ideal, Pk_num + (close['numerator'] if close is not None else 0.0)).reshape(Nl, Nk)
     out['pk_fkp'][0] -= fields['P_shot']
+    out.update(fisher_ideal=fisher_ideal, fisher_cond=np.linalg.cond(fisher))
+    if covs is not None and len(covs):
+        # symmetric by construction up to the Monte Carlo noise
+        cov_num = covs.mean(axis=0)
+        cov_num = 0.5*(cov_num + cov_num.T)
+        inv_ideal = np.linalg.inv(fisher_ideal)
+        out.update(cov_num=cov_num, cov=inv_fisher @ cov_num @ inv_fisher.T, cov_fkp=inv_ideal @ cov_num @ inv_ideal.T)
     return out
 
 
@@ -501,12 +649,28 @@ def parse_args(argv=None):
     parser.add_argument("--no-ric", action="store_true", help="do not model the radial integral constraint")
     parser.add_argument("--dz-ric", type=float, default=0.01,
                         help="width of the redshift bins of the radial integral constraint (default: %(default)s)")
+    parser.add_argument("--ric-min-fraction", type=float, default=0.005, metavar="F",
+                        help="merge the redshift bins of the radial integral constraint at both ends of the range until each end bin "
+                             "holds this share of the randoms; 0 keeps all bins (default: %(default)s)")
+    parser.add_argument("--ric-fraction", type=float, default=None, metavar="F",
+                        help="share of the measured field in the data that fix the redshift distribution of the randoms "
+                             "(default: 1 without --ra-range, else the share of the field in the randoms of the whole catalogue)")
+    parser.add_argument("--n-ric-global", type=int, default=4,
+                        help="Monte Carlo realizations with the global integral constraint, used if the share is below 1 (default: %(default)s)")
     parser.add_argument("--p0", type=float, default=1.0e4, help="P_FKP of the FKP weights [(Mpc/h)^3] (default: %(default)s)")
     parser.add_argument("--pad", type=float, default=1000.0, help="padding of the box around the sample [Mpc/h] (default: %(default)s)")
     parser.add_argument("--n-fisher", type=int, default=20,
                         help="Monte Carlo realizations for the Fisher and theory matrices; use an even number (default: %(default)s)")
     parser.add_argument("--n-shot", type=int, default=0,
                         help="if > 0, also estimate the shot noise from this many Monte Carlo realizations, as a cross-check of the exact value")
+    parser.add_argument("--n-cov", type=int, default=0,
+                        help="Monte Carlo realizations for the Gaussian covariance of the bandpowers; needs --pk-cov (default: none)")
+    parser.add_argument("--pk-cov", default=None, metavar="FILE",
+                        help="multipoles of the clustering signal for the covariance: columns k [h/Mpc], P0, P2, P4 [(Mpc/h)^3], without shot noise, "
+                             "covering all wavenumbers of the mesh")
+    parser.add_argument("--cov-lmax", type=int, default=None, choices=[0, 2, 4],
+                        help="largest multipole of the clustering signal used for the covariance; a smaller one is faster "
+                             "(the cost grows with the number of spherical harmonics: 1, 6, 15) (default: --lmax)")
     parser.add_argument("--backend", default="fftw", choices=["fftw", "mkl"], help="FFT backend of PolyBin3D (default: %(default)s)")
     parser.add_argument("--nthreads", type=int, default=int(os.environ.get("OMP_NUM_THREADS", os.cpu_count())),
                         help="default: $OMP_NUM_THREADS, or all cores if unset")
@@ -517,6 +681,9 @@ def parse_args(argv=None):
     parser.add_argument("--upweight", action="store_true",
                         help="measure the galaxies with a fibre weighted by FA_WEIGHT, which makes them represent the targets without a fibre "
                              "around them; the randoms are weighted by FA_COMP (not together with --assigned)")
+    parser.add_argument("--iip", action="store_true",
+                        help="measure the galaxies with a fibre weighted by FA_IIP, the inverse of their probability to get a fibre as measured "
+                             "from repeated fibre assignment; the randoms are weighted by FA_REACH (not together with --assigned or --upweight)")
     parser.add_argument("--theta-cut", type=float, default=None, metavar="DEG",
                         help="leave out all pairs with an angular separation below this value [deg] (default: no cut)")
     parser.add_argument("--theta-cut-kmax", type=float, default=2.0,
@@ -529,8 +696,12 @@ def parse_args(argv=None):
     parser.add_argument("--tag", default=None,
                         help="suffix of the output file names (default: built from --no-ric, --ra-range, --assigned, --upweight, --aic-nside and --theta-cut)")
     args = parser.parse_args(argv)
-    if args.assigned and args.upweight:
-        parser.error("--assigned and --upweight are two treatments of the galaxies with a fibre; give one of them")
+    if args.assigned + args.upweight + args.iip > 1:
+        parser.error("--assigned, --upweight and --iip are three treatments of the galaxies with a fibre; give one of them")
+    if args.iip:
+        args.upweight = 'iip'     # a weighted sample like --upweight, with other columns (UPWEIGHT_COLUMNS)
+    if args.n_cov > 0 and args.pk_cov is None:
+        parser.error("--n-cov needs the clustering signal: give --pk-cov")
     return args
 
 
@@ -542,7 +713,7 @@ def main(argv=None):
     tag = args.tag
     if tag is None:
         tag = ("_noRIC" if args.no_ric else "") + ("" if args.ra_range is None else "_ra%g-%g" % tuple(args.ra_range)) \
-            + ("_assigned" if args.assigned else "") + ("_upweighted" if args.upweight else "") + ("" if args.aic_nside is None else "_aic%d" % args.aic_nside) \
+            + ("_assigned" if args.assigned else "") + ("_iip" if args.iip else "_upweighted" if args.upweight else "") + ("" if args.aic_nside is None else "_aic%d" % args.aic_nside) \
             + ("" if args.theta_cut is None else "_thetacut%g" % args.theta_cut)
 
     # catalogues
@@ -557,6 +728,12 @@ def main(argv=None):
     fields = paint_fields(data, rand, boxsize, gridsize, boxcenter, nthreads=args.nthreads)
     print("painted data and randoms on a %s mesh: %.0f s" % (gridsize, time.time()-t), flush=True)
     r_edges = None if args.no_ric else radial_edges(zmin, zmax, args.dz_ric)
+    args.ric_merged = (0, 0)
+    if r_edges is not None and args.ric_min_fraction > 0:
+        r_edges, args.ric_merged = merge_sparse_shells(r_edges, rand, args.ric_min_fraction)
+        if any(args.ric_merged):
+            print("radial integral constraint: %d bins at the low end and %d at the high end hold less than %g of the randoms and are merged "
+                  "with their neighbours" % (*args.ric_merged, args.ric_min_fraction))
     if r_edges is not None:
         print("radial integral constraint: %d bins of %.1f-%.1f Mpc/h (cell size %.1f Mpc/h)"
               % (len(r_edges)-1, np.diff(r_edges)[1:-1].min(), np.diff(r_edges)[1:-1].max(), np.max(boxsize/gridsize)))
@@ -586,6 +763,27 @@ def main(argv=None):
     cache_dir = outdir / "pk_cache" / "z{}-{}{}_{}".format(zmin, zmax, sample_tag, digest)
     fishers, theories, shots = monte_carlo(pspec, fields, str(cache_dir), args.n_fisher, args.n_shot, k_theory, args.lmax, wide_angle=args.wide_angle)
 
+    # the redshifts of the randoms are tied to the data of the whole catalogue: mix with the global integral constraint (see the docstring)
+    ric_fraction, fishers_global = 1.0, np.zeros((0,) + fishers.shape[1:])
+    if not args.no_ric:
+        if args.ric_fraction is not None:
+            ric_fraction = args.ric_fraction
+        elif args.ra_range is not None:
+            ric_fraction = field_fraction(args.cutout, zmin, zmax, args.ra_range, min(args.nrand, 2), args.p0, assigned=args.assigned, upweight=args.upweight)
+        if ric_fraction < 1.0 and args.n_ric_global < 1:
+            raise SystemExit("--n-ric-global must be at least 1 for a field that holds %.3f of the catalogue (or set --ric-fraction 1)." % ric_fraction)
+        if ric_fraction < 1.0:
+            n_global = min(args.n_ric_global, args.n_fisher)
+            fishers_global, theories_global = monte_carlo_global(pspec, fields, str(cache_dir), n_global, k_theory, args.lmax, wide_angle=args.wide_angle)
+            shift_fisher = (1.0 - ric_fraction)*(fishers_global - fishers[:n_global])
+            shift_theory = (1.0 - ric_fraction)*(theories_global - theories[:n_global])
+            diag = np.sqrt(np.abs(np.diag(fishers.mean(axis=0))))
+            scatter = (shift_fisher.std(axis=0, ddof=1)/np.sqrt(n_global)/np.outer(diag, diag)).max() if n_global > 1 else np.nan
+            print("radial integral constraint: the field holds %.3f of the catalogue; change of the Fisher matrix from the global constraint, relative to "
+                  "its diagonal (first three bins of the monopole): %s; largest Monte Carlo error of the change: %.1e"
+                  % (ric_fraction, np.round((np.diag(shift_fisher.mean(axis=0))/diag**2)[:3], 4), scatter))
+            fishers, theories = fishers + shift_fisher.mean(axis=0)[None], theories + shift_theory.mean(axis=0)[None]
+
     # results
     shot_num = shot_numerator(pspec, fields['mask_shot'])
     n_mock = args.n_shot_mock if args.n_shot_mock is not None else (20 if args.aic_nside is not None else 0)
@@ -609,15 +807,19 @@ def main(argv=None):
         k_theory = np.concatenate([k_theory, k_theory[-1] + dk*np.arange(1, int(np.floor((args.theta_cut_kmax - k_theory[-1])/dk + 1e-6)) + 1)])
         close = close_pairs(data, rand, fields['alpha'], args.theta_cut, k_edges, k_theory, args.lmax, str(cache_dir), nthreads=args.nthreads)
         print("close pairs / all pairs in the numerator (monopole):", np.round(close['numerator'][:pspec.Nk]/Pk_num[:pspec.Nk], 4))
-    res = assemble(Pk_num, fishers, theories, shot_num, pspec, fields, close=close)
+    covs = monte_carlo_covariance(pspec, str(cache_dir), args.n_cov, load_pk_cov(args.pk_cov, args.lmax if args.cov_lmax is None else min(args.cov_lmax, args.lmax))) if args.n_cov > 0 else None
+    res = assemble(Pk_num, fishers, theories, shot_num, pspec, fields, close=close, covs=covs)
+    print("condition number of the Fisher matrix: %.3g" % res['fisher_cond'])
     k_cen = pspec.get_ks()
     name = outdir / "pk_ell_{}-{}{}".format(zmin, zmax, tag)
     np.savez(str(name) + ".npz", k=k_cen, k_edges=k_edges, k_edges_theory=k_theory, k_theory=0.5*(k_theory[1:]+k_theory[:-1]),
              ells=np.arange(0, args.lmax+1, 2), z_eff=z_eff, zmin=zmin, zmax=zmax, P_shot_fkp=fields['P_shot'], norm_fkp=fields['norm'],
              alpha=fields['alpha'], boxsize=boxsize, boxcenter=boxcenter, gridsize=gridsize,
              r_edges_ric=np.array([]) if r_edges is None else r_edges, all_fisher=fishers, all_shot_num=shots,
+             ric_fraction=ric_fraction, all_fisher_global=fishers_global,
              theta_cut=np.nan if args.theta_cut is None else args.theta_cut, k_edges_theory_mesh=k_theory_mesh,
              aic_nside=0 if args.aic_nside is None else args.aic_nside, all_shot_mock=shot_mocks,
+             all_cov_num=np.zeros((0, len(shot_num), len(shot_num))) if covs is None else covs,
              n_data=len(data['z']), n_rand=len(rand['z']), **res)
     pad_l = lambda p: np.vstack([p, np.zeros((3 - len(p), len(k_cen)))])  # always write three multipoles
     np.savetxt(str(name) + ".dat", np.column_stack([k_cen, *pad_l(res['pk']), *pad_l(res['pk_fkp'])]),
