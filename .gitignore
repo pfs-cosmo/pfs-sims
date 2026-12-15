@@ -173,3 +173,7 @@ pfs_co_fa/
 pfs_co_fa_mock/
 netflow-env/
 Subaru-PFS/
+
+# Local PolyBin3D clones (separate git repos)
+PolyBin3D/
+PolyBin3D-PFS/
