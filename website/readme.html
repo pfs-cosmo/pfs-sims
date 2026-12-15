@@ -203,7 +203,7 @@
     <a href="https://arxiv.org/abs/2405.13495">Euclid Collaboration (2024)</a>
     &bull; <a href="index.html">Download catalogues</a>
   </p>
-  <div class="version-badge">v0.5</div>
+  <div class="version-badge">v0.6</div>
 </header>
 
 <main>
@@ -223,9 +223,15 @@
 ├── 30x30deg2_cutout_noRSD/           30×30 deg² (145 &lt; RA &lt; 175), without RSD
 │   ├── FS2_PFS_ELG_catalogue.fits
 │   └── FS2_PFS_random_00.fits … FS2_PFS_random_49.fits
-└── 30x30deg2_cutout2/                30×30 deg² (175 &lt; RA &lt; 205), with RSD
+├── 30x30deg2_cutout2/                30×30 deg² (175 &lt; RA &lt; 205), with RSD
+│   ├── FS2_PFS_ELG_catalogue.fits
+│   └── FS2_PFS_random_00.fits … FS2_PFS_random_49.fits
+└── fs2_fdfc/                         HSC footprint, with fibre assignment
     ├── FS2_PFS_ELG_catalogue.fits
-    └── FS2_PFS_random_00.fits … FS2_PFS_random_49.fits</pre>
+    ├── FS2_PFS_random_00.fits … FS2_PFS_random_49.fits
+    └── fa/
+        ├── fa_result_v0.fits         Fibre assignment of all targets
+        └── fa_probability.fits       Assignment counts over 32 realisations</pre>
       <ul>
         <li><code>FS2_PFS_Targets.fits</code> (4.3&nbsp;GB) — Parent target catalogue (~28.7M galaxies) from the
           <a href="https://cosmohub.pic.es/catalogs/353">Euclid FS2 simulation on CosmoHub</a> before selection cuts.</li>
@@ -255,12 +261,84 @@
     </div>
   </section>
 
+  <!-- HSC footprint with fibre assignment -->
+  <section>
+    <div class="section-header"><h2>HSC Footprint with Fibre Assignment</h2></div>
+    <div class="section-body">
+      <p><code>fs2_fdfc/</code> holds the ELGs on the footprint of the PFS cosmology survey, with the PFS fibre
+      assignment simulated on them.</p>
+      <ul>
+        <li><code>FS2_PFS_ELG_catalogue.fits</code> (212&nbsp;MB) — all 3,595,760 ELGs of the footprint (same selection
+          as the cutouts); 1,942,752 of them got a fibre (<code>FA_ASSIGNED</code>).</li>
+        <li><code>FS2_PFS_random_NN.fits</code> (50 files, 165&nbsp;MB each) — Random catalogues of the same footprint,
+          each with as many points as the ELG catalogue.</li>
+        <li><code>fa/fa_result_v0.fits</code> (192&nbsp;MB) — Result of the fibre assignment for all 5,484,117 targets
+          of the footprint, ELGs and the other FS2 targets.</li>
+        <li><code>fa/fa_probability.fits</code> (55&nbsp;MB) — Number of realisations, out of 32, in which each target
+          got a fibre.</li>
+      </ul>
+
+      <h3 style="margin-top:1.4rem">Footprint</h3>
+      <p>The HSC full-depth full-colour area, observed with the real pointings of the PFS cosmology survey:
+      1698 pointings, 984&nbsp;deg&sup2;. HectoMap has no pointings and is not included.</p>
+
+      <h3>Placement of FS2</h3>
+      <p>The PFS fields straddle the equator, which is an edge of the FS2 octant, so the FS2 galaxies are rotated
+      on the sky to lie under the fields. <code>RA</code> and <code>DEC</code> are these rotated positions;
+      redshifts are unchanged. The fields consist of three pieces that are independent volumes of FS2:</p>
+      <div class="table-wrap" style="margin-top:0.6rem">
+        <table>
+          <thead>
+            <tr><th>Piece</th><th>RA range [deg]</th><th>ELGs</th><th>With a fibre</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Autumn</td><td>300&nbsp;&lt;&nbsp;RA&nbsp;&lt;&nbsp;60 (through 0)</td><td>1,523,045</td><td>827,046</td></tr>
+            <tr><td>Spring west</td><td>100&nbsp;&lt;&nbsp;RA&nbsp;&lt;&nbsp;177</td><td>1,024,129</td><td>548,719</td></tr>
+            <tr><td>Spring east</td><td>177&nbsp;&lt;&nbsp;RA&nbsp;&lt;&nbsp;260</td><td>1,048,586</td><td>566,987</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin-top:0.8rem">The spring field is too long for a single rotation within the octant; its two
+      pieces join at RA&nbsp;=&nbsp;177 and their structures are unrelated there. Measure clustering in each piece
+      separately.</p>
+
+      <h3>Fibre assignment</h3>
+      <p>The assignment is computed with netflow, the fibre-assignment code of the survey, over all FS2 targets in
+      the footprint (not only the ELGs). Each pointing reserves 400 sky fibres and up to 100 flux standards, as in
+      the real observations; there are no ancillary targets. netflow is run with 32 random seeds, which give equally
+      valid assignments of the same survey; seed&nbsp;0 is taken as the observation (<code>FA_ASSIGNED</code>,
+      <code>fa_result_v0.fits</code>), and the others enter through <code>FA_PROB</code>.</p>
+
+      <h3>How to use</h3>
+      <ul>
+        <li>All ELGs: the whole catalogue with <code>Z</code> and <code>NZ</code>, and the randoms with <code>Z</code>
+          and <code>NZ</code>.</li>
+        <li>Galaxies with a fibre: <code>FA_ASSIGNED&nbsp;==&nbsp;True</code>. They under-represent dense regions,
+          because the chance to get a fibre falls with the density of targets. Two weightings correct for it, using
+          nothing from the galaxies without a fibre:
+          <ul>
+            <li>kNN weights: galaxies weighted by <code>FA_WEIGHT</code> with density <code>NZ_FAW</code>; randoms
+              weighted by <code>FA_COMP</code>, with redshift <code>Z_FAW</code> and density <code>NZ_FAW</code>.</li>
+            <li>Inverse-probability weights: galaxies weighted by <code>FA_IIP</code> with density
+              <code>NZ_IIP</code>; randoms weighted by <code>FA_REACH</code>, with redshift <code>Z_IIP</code> and
+              density <code>NZ_IIP</code>.</li>
+          </ul>
+          Both restore the number of galaxies in dense regions, not the pairs of galaxies closer than about
+          0.05&nbsp;deg; leave those pairs out of the measurement (angular cut).</li>
+      </ul>
+    </div>
+  </section>
+
   <!-- Notes -->
   <section>
     <div class="section-header"><h2>Notes</h2></div>
     <div class="section-body">
       <p>The catalogues contain galaxies which pass colour/magnitude/flux cuts.
       The current threshold of [O<small>II</small>] flux is S/N&nbsp;&gt;&nbsp;7.</p>
+      <p style="margin-top:0.7rem">In <code>fs2_fdfc/</code>, <code>RA</code> and <code>DEC</code> are rotated
+      positions (see above), so the ELGs cannot be matched to the parent catalogue by position.
+      <code>TARGET_ROW</code> in <code>fa/</code> is the row number in <code>FS2_PFS_Targets.fits</code> (counted
+      from 0).</p>
       <p style="margin-top:0.7rem">The halo catalogue is a single ~105&nbsp;GB file; a resumable download client
       (e.g. <code>wget -c</code> or <code>curl -C -</code>) is recommended.</p>
     </div>
@@ -288,7 +366,83 @@
       </div>
       <p style="font-size:0.9rem; margin-top:0.8rem"><code>ID</code> is not unique, because galaxies in the same halo
       share it. To match individual galaxies to the parent catalogue, use <code>ID</code> together with
-      <code>RA</code> and <code>DEC</code>.</p>
+      <code>RA</code> and <code>DEC</code> (not possible in <code>fs2_fdfc/</code>, whose positions are rotated).</p>
+
+      <h3>Additional columns in <code>fs2_fdfc/</code>: ELG catalogue</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Column</th><th>Type</th><th>Description</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>FA_ASSIGNED</code></td><td>bool</td><td>True if the galaxy got a fibre (seed&nbsp;0)</td></tr>
+            <tr><td><code>FA_NCOVER</code></td><td>int16</td><td>Number of pointings whose field of view contains the galaxy</td></tr>
+            <tr><td><code>FA_COMP</code></td><td>float32</td><td>Chance to get a fibre as fixed by the pointings alone: from the position in the focal plane of each covering pointing (gaps between spectrograph sectors, dead fibres)</td></tr>
+            <tr><td><code>FA_WEIGHT</code></td><td>float32</td><td>kNN weight of a galaxy with a fibre (zero without one): its <code>FA_COMP</code> plus an equal share of the <code>FA_COMP</code> of each target without a fibre among whose four nearest targets with a fibre it is</td></tr>
+            <tr><td><code>NZ_FA</code></td><td>float32</td><td>Number density of the galaxies with a fibre at the redshift of the galaxy</td></tr>
+            <tr><td><code>NZ_FAW</code></td><td>float32</td><td>Number density of all ELGs estimated from the galaxies with a fibre alone (histogram weighted by <code>FA_WEIGHT</code>, divided by the mean <code>FA_COMP</code> of the targets)</td></tr>
+            <tr><td><code>FA_PROB</code></td><td>float32</td><td>Fraction of the 32 realisations in which the galaxy got a fibre</td></tr>
+            <tr><td><code>FA_IIP</code></td><td>float32</td><td>Inverse-probability weight of a galaxy with a fibre, 1/<code>FA_PROB</code> (zero without one)</td></tr>
+            <tr><td><code>FA_REACH</code></td><td>float32</td><td>Chance that a target at the position can get a fibre at all</td></tr>
+            <tr><td><code>NZ_IIP</code></td><td>float32</td><td>As <code>NZ_FAW</code>, with the weights <code>FA_IIP</code> and the mean <code>FA_REACH</code> of the targets</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Additional columns in <code>fs2_fdfc/</code>: random catalogues</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Column</th><th>Type</th><th>Description</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>NZ_FA</code></td><td>float32</td><td>Number density of the galaxies with a fibre at the redshift <code>Z</code></td></tr>
+            <tr><td><code>FA_NCOVER</code></td><td>int16</td><td>Number of pointings whose field of view contains the point</td></tr>
+            <tr><td><code>FA_COMP</code></td><td>float32</td><td>As in the ELG catalogue</td></tr>
+            <tr><td><code>Z_FAW</code></td><td>float32</td><td>Redshift of a galaxy with a fibre, drawn in proportion to its <code>FA_WEIGHT</code></td></tr>
+            <tr><td><code>NZ_FAW</code></td><td>float32</td><td><code>NZ_FAW</code> of the ELG catalogue at <code>Z_FAW</code></td></tr>
+            <tr><td><code>Z_IIP</code></td><td>float32</td><td>Redshift of a galaxy with a fibre, drawn in proportion to its <code>FA_IIP</code></td></tr>
+            <tr><td><code>NZ_IIP</code></td><td>float32</td><td><code>NZ_IIP</code> of the ELG catalogue at <code>Z_IIP</code></td></tr>
+            <tr><td><code>FA_REACH</code></td><td>float32</td><td>As in the ELG catalogue</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:0.9rem; margin-top:0.8rem"><code>Z</code> and <code>NZ</code> of the randoms are drawn from all ELGs; use
+      <code>Z_FAW</code>/<code>NZ_FAW</code> or <code>Z_IIP</code>/<code>NZ_IIP</code> with the galaxies with a fibre.</p>
+
+      <h3>Fibre assignment of all targets (<code>fs2_fdfc/fa/</code>)</h3>
+      <p style="font-size:0.9rem; margin-bottom:0.6rem"><code>fa_result_v0.fits</code> has one row per target in the
+      footprint (5,484,117 rows), for seed&nbsp;0 (header: <code>FA_SEED</code>, <code>NPOINT</code>&nbsp;=&nbsp;1698
+      pointings, <code>FOVRAD</code>&nbsp;=&nbsp;0.705&nbsp;deg).</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Column</th><th>Type</th><th>Description</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>TARGET_ROW</code></td><td>int64</td><td>Row number in <code>FS2_PFS_Targets.fits</code> (counted from 0)</td></tr>
+            <tr><td><code>RA</code></td><td>float64</td><td>Right Ascension after the rotation [deg]</td></tr>
+            <tr><td><code>DEC</code></td><td>float64</td><td>Declination after the rotation [deg]</td></tr>
+            <tr><td><code>NCOVER</code></td><td>int16</td><td>Number of pointings whose field of view (a hexagon of circumradius 0.705&nbsp;deg) contains the target</td></tr>
+            <tr><td><code>ASSIGNED</code></td><td>bool</td><td>True if the target got a fibre</td></tr>
+            <tr><td><code>PPC</code></td><td>int32</td><td>Index of the pointing that gave the fibre in the PFS pointing list, &minus;1 if not assigned</td></tr>
+            <tr><td><code>COBRA</code></td><td>int32</td><td>Fibre positioner (cobra) number, 0 if not assigned</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:0.9rem; margin:0.8rem 0 0.6rem"><code>fa_probability.fits</code> has the same rows in the same order (header: <code>NREAL</code>&nbsp;=&nbsp;32,
+      <code>SEEDS</code>).</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Column</th><th>Type</th><th>Description</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>TARGET_ROW</code></td><td>int64</td><td>Row number in <code>FS2_PFS_Targets.fits</code></td></tr>
+            <tr><td><code>NASSIGNED</code></td><td>int16</td><td>Number of realisations in which the target got a fibre</td></tr>
+          </tbody>
+        </table>
+      </div>
 
       <h3>Parent catalogue (<code>FS2_PFS_Targets.fits</code>)</h3>
       <div class="table-wrap">
@@ -379,6 +533,12 @@
     <div class="section-header"><h2>Change Log</h2></div>
     <div class="section-body">
       <ul class="changelog">
+        <li>
+          <span class="tag">v0.6</span>
+          <span class="date">16 Dec 2026</span>
+          <span>Added the <code>fs2_fdfc/</code> catalogues on the PFS survey footprint (HSC FDFC area) with fibre
+          assignment, and the fibre-assignment results of all targets.</span>
+        </li>
         <li>
           <span class="tag">v0.5</span>
           <span class="date">2 Nov 2026</span>
