@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PFS Flagship Mocks</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #0f3460 100%);
+      color: #fff;
+      padding: 3rem 2rem 2.5rem;
+      text-align: center;
+    }
+    header h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 0.5rem;
+    }
+    header p {
+      font-size: 0.95rem;
+      color: #94a3b8;
+      margin-top: 0.4rem;
+    }
+    header a { color: #7dd3fc; text-decoration: none; }
+    header a:hover { text-decoration: underline; }
+
+    .version-badge {
+      display: inline-block;
+      margin-top: 1rem;
+      background: rgba(125, 211, 252, 0.15);
+      border: 1px solid rgba(125, 211, 252, 0.4);
+      color: #7dd3fc;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    /* ── Main layout ── */
+    main {
+      max-width: 900px;
+      margin: 2.5rem auto;
+      padding: 0 1.5rem 4rem;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.05);
+      margin-bottom: 1.5rem;
+      overflow: hidden;
+    }
+    .card-header {
+      background: #1e3a5f;
+      color: #fff;
+      padding: 0.85rem 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .card-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .card-header .icon {
+      font-size: 1.1rem;
+      opacity: 0.85;
+    }
+    .card-body {
+      padding: 1.2rem 1.4rem;
+    }
+    .card-desc {
+      font-size: 0.875rem;
+      color: #4a5568;
+      margin-bottom: 1rem;
+      line-height: 1.6;
+    }
+    .card-desc a { color: #2563eb; }
+
+    /* ── File list ── */
+    .file-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+    .file-list li a {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      text-decoration: none;
+      color: #1a202c;
+      font-size: 0.875rem;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .file-list li a:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+    .file-size {
+      font-size: 0.75rem;
+      color: #718096;
+      background: #edf2f7;
+      border-radius: 4px;
+      padding: 0.15rem 0.45rem;
+      font-family: inherit;
+      white-space: nowrap;
+      margin-left: 1rem;
+      flex-shrink: 0;
+    }
+    .file-list li a:hover .file-size {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .card-header .path {
+      margin-left: auto;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.75rem;
+      color: #bfdbfe;
+      background: rgba(255,255,255,0.1);
+      border-radius: 4px;
+      padding: 0.15rem 0.45rem;
+      white-space: nowrap;
+    }
+
+    /* ── Collapsible file groups ── */
+    details {
+      margin-top: 0.75rem;
+      border-top: 1px solid #edf2f7;
+      padding-top: 0.75rem;
+    }
+    summary {
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #2563eb;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::before {
+      content: "\25B8";
+      display: inline-block;
+      transition: transform 0.15s;
+      color: #94a3b8;
+    }
+    details[open] summary::before { transform: rotate(90deg); }
+    summary .count {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: #718096;
+    }
+    details .file-list { margin-top: 0.75rem; }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: #718096;
+      padding-bottom: 2rem;
+    }
+    footer a { color: #4a90d9; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>PFS Flagship Mocks</h1>
+  <p>
+    Based on Euclid Flagship2 &mdash;
+    <a href="https://arxiv.org/abs/2405.13495">Euclid Collaboration (2024)</a>
+    &bull;
+    <a href="readme.html">README</a>
+  </p>
+  <div class="version-badge">v0.5</div>
+</header>
+
+<main>
+  <div class="card">
+    <div class="card-header">
+      <span class="icon">&#128196;</span>
+      <h2>Parent Catalogue &mdash; Octant</h2>
+      <span class="path">data/</span>
+    </div>
+    <div class="card-body">
+      <p class="card-desc">
+        Full target catalogue (~28.7M galaxies) from the
+        <a href="https://cosmohub.pic.es/catalogs/353">Euclid FS2 simulation on CosmoHub</a>
+        before flux selection. Contains 31 columns including positions, velocities,
+        stellar masses, SFRs, [O<span style="font-variant:small-caps">ii</span>] fluxes, and Subaru HSC photometry.
+      </p>
+      <ul class="file-list">
+        <li><a href="data/FS2_PFS_Targets.fits">FS2_PFS_Targets.fits<span class="file-size">4.3 GB</span></a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="icon">&#127756;</span>
+      <h2>Dark Matter Halo Catalogue &mdash; Octant</h2>
+      <span class="path">data/</span>
+    </div>
+    <div class="card-body">
+      <p class="card-desc">
+        Halo catalogue of the
+        <a href="https://cosmohub.pic.es/catalogs/352">Euclid FS2 DM lightcone on CosmoHub</a>, selected with
+        <code>m200c &gt; 10<sup>11</sup></code> M<sub>&#9737;</sub>/<i>h</i> (~1.15G haloes, 21 columns:
+        <code>halo_id</code>, <code>pid</code>, <code>mvir</code>, <code>rvir</code>, <code>vmax</code>,
+        <code>rvmax</code>, <code>vrms</code>, positions, velocities, <code>m200c</code>,
+        <code>m200b</code>, <code>m500c</code>, <code>m2500c</code>, <code>rs</code>, and angular momenta).
+        <strong>Note:</strong> this is a very large file &mdash; consider a resumable download client.
+      </p>
+      <ul class="file-list">
+        <li><a href="data/FS2_DM_M200c1e11.fits">FS2_DM_M200c1e11.fits<span class="file-size">105 GB</span></a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="icon">&#127760;</span>
+      <h2>ELG &amp; Randoms &mdash; 30 &times; 30 deg&sup2;</h2>
+      <span class="path">data/30x30deg2_cutout/</span>
+    </div>
+    <div class="card-body">
+      <p class="card-desc">
+        Emission-line galaxy target catalogue (~3.2M galaxies) after colour/magnitude and [O<span style="font-variant:small-caps">ii</span>] flux selection (S/N &gt; 7), cut out to a 30 &times; 30 deg&sup2; region (145 &lt; RA &lt; 175, 0 &lt; DEC &lt; 30), together with 50 random realisations matching its geometry and redshift distribution. Redshifts <strong>include</strong> redshift-space distortions. Columns: <code>RA</code>, <code>DEC</code>, <code>Z</code>, <code>NZ</code>, plus <code>ID</code> (<code>halo_id</code> in the parent catalogue) in the ELG catalogue.
+      </p>
+      <ul class="file-list">
+        <li><a href="data/30x30deg2_cutout/FS2_PFS_ELG_catalogue.fits">FS2_PFS_ELG_catalogue.fits<span class="file-size">76 MB</span></a></li>
+      </ul>
+      <details>
+        <summary>Random catalogues &mdash; 50 realisations <span class="count">FS2_PFS_random_00&ndash;49.fits</span></summary>
+        <ul class="file-list">
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_00.fits">FS2_PFS_random_00.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_01.fits">FS2_PFS_random_01.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_02.fits">FS2_PFS_random_02.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_03.fits">FS2_PFS_random_03.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_04.fits">FS2_PFS_random_04.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_05.fits">FS2_PFS_random_05.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_06.fits">FS2_PFS_random_06.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_07.fits">FS2_PFS_random_07.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_08.fits">FS2_PFS_random_08.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_09.fits">FS2_PFS_random_09.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_10.fits">FS2_PFS_random_10.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_11.fits">FS2_PFS_random_11.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_12.fits">FS2_PFS_random_12.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_13.fits">FS2_PFS_random_13.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_14.fits">FS2_PFS_random_14.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_15.fits">FS2_PFS_random_15.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_16.fits">FS2_PFS_random_16.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_17.fits">FS2_PFS_random_17.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_18.fits">FS2_PFS_random_18.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_19.fits">FS2_PFS_random_19.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_20.fits">FS2_PFS_random_20.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_21.fits">FS2_PFS_random_21.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_22.fits">FS2_PFS_random_22.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_23.fits">FS2_PFS_random_23.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_24.fits">FS2_PFS_random_24.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_25.fits">FS2_PFS_random_25.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_26.fits">FS2_PFS_random_26.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_27.fits">FS2_PFS_random_27.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_28.fits">FS2_PFS_random_28.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_29.fits">FS2_PFS_random_29.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_30.fits">FS2_PFS_random_30.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_31.fits">FS2_PFS_random_31.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_32.fits">FS2_PFS_random_32.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_33.fits">FS2_PFS_random_33.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_34.fits">FS2_PFS_random_34.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_35.fits">FS2_PFS_random_35.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_36.fits">FS2_PFS_random_36.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_37.fits">FS2_PFS_random_37.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_38.fits">FS2_PFS_random_38.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_39.fits">FS2_PFS_random_39.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_40.fits">FS2_PFS_random_40.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_41.fits">FS2_PFS_random_41.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_42.fits">FS2_PFS_random_42.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_43.fits">FS2_PFS_random_43.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_44.fits">FS2_PFS_random_44.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_45.fits">FS2_PFS_random_45.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_46.fits">FS2_PFS_random_46.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_47.fits">FS2_PFS_random_47.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_48.fits">FS2_PFS_random_48.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout/FS2_PFS_random_49.fits">FS2_PFS_random_49.fits<span class="file-size">50 MB</span></a></li>
+        </ul>
+      </details>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="icon">&#127761;</span>
+      <h2>ELG &amp; Randoms &mdash; 30 &times; 30 deg&sup2; (no RSD)</h2>
+      <span class="path">data/30x30deg2_cutout_noRSD/</span>
+    </div>
+    <div class="card-body">
+      <p class="card-desc">
+        Same 30 &times; 30 deg&sup2; region (145 &lt; RA &lt; 175, 0 &lt; DEC &lt; 30), ELG selection and 50 matching random catalogues, but with <strong>true</strong> (real-space) redshifts &mdash; peculiar-velocity redshift-space distortions are not applied. Columns: <code>RA</code>, <code>DEC</code>, <code>Z</code>, <code>NZ</code>, plus <code>ID</code> (<code>halo_id</code> in the parent catalogue) in the ELG catalogue.
+      </p>
+      <ul class="file-list">
+        <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_ELG_catalogue.fits">FS2_PFS_ELG_catalogue.fits<span class="file-size">76 MB</span></a></li>
+      </ul>
+      <details>
+        <summary>Random catalogues &mdash; 50 realisations <span class="count">FS2_PFS_random_00&ndash;49.fits</span></summary>
+        <ul class="file-list">
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_00.fits">FS2_PFS_random_00.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_01.fits">FS2_PFS_random_01.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_02.fits">FS2_PFS_random_02.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_03.fits">FS2_PFS_random_03.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_04.fits">FS2_PFS_random_04.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_05.fits">FS2_PFS_random_05.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_06.fits">FS2_PFS_random_06.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_07.fits">FS2_PFS_random_07.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_08.fits">FS2_PFS_random_08.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_09.fits">FS2_PFS_random_09.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_10.fits">FS2_PFS_random_10.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_11.fits">FS2_PFS_random_11.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_12.fits">FS2_PFS_random_12.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_13.fits">FS2_PFS_random_13.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_14.fits">FS2_PFS_random_14.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_15.fits">FS2_PFS_random_15.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_16.fits">FS2_PFS_random_16.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_17.fits">FS2_PFS_random_17.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_18.fits">FS2_PFS_random_18.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_19.fits">FS2_PFS_random_19.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_20.fits">FS2_PFS_random_20.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_21.fits">FS2_PFS_random_21.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_22.fits">FS2_PFS_random_22.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_23.fits">FS2_PFS_random_23.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_24.fits">FS2_PFS_random_24.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_25.fits">FS2_PFS_random_25.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_26.fits">FS2_PFS_random_26.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_27.fits">FS2_PFS_random_27.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_28.fits">FS2_PFS_random_28.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_29.fits">FS2_PFS_random_29.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_30.fits">FS2_PFS_random_30.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_31.fits">FS2_PFS_random_31.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_32.fits">FS2_PFS_random_32.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_33.fits">FS2_PFS_random_33.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_34.fits">FS2_PFS_random_34.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_35.fits">FS2_PFS_random_35.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_36.fits">FS2_PFS_random_36.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_37.fits">FS2_PFS_random_37.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_38.fits">FS2_PFS_random_38.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_39.fits">FS2_PFS_random_39.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_40.fits">FS2_PFS_random_40.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_41.fits">FS2_PFS_random_41.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_42.fits">FS2_PFS_random_42.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_43.fits">FS2_PFS_random_43.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_44.fits">FS2_PFS_random_44.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_45.fits">FS2_PFS_random_45.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_46.fits">FS2_PFS_random_46.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_47.fits">FS2_PFS_random_47.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_48.fits">FS2_PFS_random_48.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout_noRSD/FS2_PFS_random_49.fits">FS2_PFS_random_49.fits<span class="file-size">50 MB</span></a></li>
+        </ul>
+      </details>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="icon">&#127757;</span>
+      <h2>ELG &amp; Randoms &mdash; 30 &times; 30 deg&sup2; (second cutout)</h2>
+      <span class="path">data/30x30deg2_cutout2/</span>
+    </div>
+    <div class="card-body">
+      <p class="card-desc">
+        Same ELG selection in the adjacent 30 &times; 30 deg&sup2; region (175 &lt; RA &lt; 205, 0 &lt; DEC &lt; 30), with 50 matching random catalogues. Redshifts <strong>include</strong> redshift-space distortions. Columns: <code>RA</code>, <code>DEC</code>, <code>Z</code>, <code>NZ</code>, plus <code>ID</code> (<code>halo_id</code> in the parent catalogue) in the ELG catalogue.
+      </p>
+      <ul class="file-list">
+        <li><a href="data/30x30deg2_cutout2/FS2_PFS_ELG_catalogue.fits">FS2_PFS_ELG_catalogue.fits<span class="file-size">76 MB</span></a></li>
+      </ul>
+      <details>
+        <summary>Random catalogues &mdash; 50 realisations <span class="count">FS2_PFS_random_00&ndash;49.fits</span></summary>
+        <ul class="file-list">
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_00.fits">FS2_PFS_random_00.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_01.fits">FS2_PFS_random_01.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_02.fits">FS2_PFS_random_02.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_03.fits">FS2_PFS_random_03.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_04.fits">FS2_PFS_random_04.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_05.fits">FS2_PFS_random_05.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_06.fits">FS2_PFS_random_06.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_07.fits">FS2_PFS_random_07.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_08.fits">FS2_PFS_random_08.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_09.fits">FS2_PFS_random_09.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_10.fits">FS2_PFS_random_10.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_11.fits">FS2_PFS_random_11.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_12.fits">FS2_PFS_random_12.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_13.fits">FS2_PFS_random_13.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_14.fits">FS2_PFS_random_14.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_15.fits">FS2_PFS_random_15.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_16.fits">FS2_PFS_random_16.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_17.fits">FS2_PFS_random_17.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_18.fits">FS2_PFS_random_18.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_19.fits">FS2_PFS_random_19.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_20.fits">FS2_PFS_random_20.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_21.fits">FS2_PFS_random_21.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_22.fits">FS2_PFS_random_22.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_23.fits">FS2_PFS_random_23.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_24.fits">FS2_PFS_random_24.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_25.fits">FS2_PFS_random_25.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_26.fits">FS2_PFS_random_26.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_27.fits">FS2_PFS_random_27.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_28.fits">FS2_PFS_random_28.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_29.fits">FS2_PFS_random_29.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_30.fits">FS2_PFS_random_30.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_31.fits">FS2_PFS_random_31.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_32.fits">FS2_PFS_random_32.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_33.fits">FS2_PFS_random_33.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_34.fits">FS2_PFS_random_34.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_35.fits">FS2_PFS_random_35.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_36.fits">FS2_PFS_random_36.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_37.fits">FS2_PFS_random_37.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_38.fits">FS2_PFS_random_38.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_39.fits">FS2_PFS_random_39.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_40.fits">FS2_PFS_random_40.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_41.fits">FS2_PFS_random_41.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_42.fits">FS2_PFS_random_42.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_43.fits">FS2_PFS_random_43.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_44.fits">FS2_PFS_random_44.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_45.fits">FS2_PFS_random_45.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_46.fits">FS2_PFS_random_46.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_47.fits">FS2_PFS_random_47.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_48.fits">FS2_PFS_random_48.fits<span class="file-size">50 MB</span></a></li>
+          <li><a href="data/30x30deg2_cutout2/FS2_PFS_random_49.fits">FS2_PFS_random_49.fits<span class="file-size">50 MB</span></a></li>
+        </ul>
+      </details>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  Contact: Ken Osato &lt;<a href="mailto:ken.osato@chiba-u.jp">ken.osato@chiba-u.jp</a>&gt;
+</footer>
+
+</body>
+</html>

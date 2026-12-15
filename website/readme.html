@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>README — PFS Flagship Mocks</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #0f3460 100%);
+      color: #fff;
+      padding: 3rem 2rem 2.5rem;
+      text-align: center;
+    }
+    header h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 0.5rem;
+    }
+    header p {
+      font-size: 0.95rem;
+      color: #94a3b8;
+      margin-top: 0.4rem;
+    }
+    header a { color: #7dd3fc; text-decoration: none; }
+    header a:hover { text-decoration: underline; }
+    .version-badge {
+      display: inline-block;
+      margin-top: 1rem;
+      background: rgba(125, 211, 252, 0.15);
+      border: 1px solid rgba(125, 211, 252, 0.4);
+      color: #7dd3fc;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    /* ── Layout ── */
+    main {
+      max-width: 860px;
+      margin: 2.5rem auto;
+      padding: 0 1.5rem 4rem;
+    }
+
+    /* ── Section cards ── */
+    section {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.05);
+      margin-bottom: 1.5rem;
+      overflow: hidden;
+    }
+    .section-header {
+      background: #1e3a5f;
+      color: #fff;
+      padding: 0.75rem 1.4rem;
+    }
+    .section-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+    .section-body {
+      padding: 1.3rem 1.6rem;
+    }
+    .section-body p {
+      font-size: 0.925rem;
+      color: #2d3748;
+    }
+    .section-body a { color: #2563eb; }
+    .section-body a:hover { text-decoration: underline; }
+
+    /* ── Lists ── */
+    .section-body ul {
+      margin: 0.6rem 0 0 1.2rem;
+      font-size: 0.9rem;
+      color: #2d3748;
+    }
+    .section-body ul li { margin-bottom: 0.35rem; }
+
+    /* ── Sub-headings inside sections ── */
+    .section-body h3 {
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #4a5568;
+      margin: 1.4rem 0 0.6rem;
+      padding-bottom: 0.25rem;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .section-body h3:first-child { margin-top: 0; }
+
+    /* ── Tables ── */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    thead tr { background: #edf2f7; }
+    thead th {
+      text-align: left;
+      padding: 0.55rem 0.9rem;
+      font-weight: 600;
+      color: #4a5568;
+      border-bottom: 2px solid #cbd5e0;
+      white-space: nowrap;
+    }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    tbody tr:hover { background: #eff6ff; }
+    tbody td {
+      padding: 0.45rem 0.9rem;
+      color: #2d3748;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: top;
+    }
+
+    /* ── Directory tree ── */
+    .tree {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.8rem;
+      line-height: 1.6;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 0.9rem 1.1rem;
+      margin: 0.9rem 0;
+      overflow-x: auto;
+      color: #2d3748;
+    }
+
+    /* ── Inline code ── */
+    code {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.82em;
+      background: #edf2f7;
+      color: #2d3748;
+      padding: 0.1em 0.4em;
+      border-radius: 4px;
+    }
+
+    /* ── Change log ── */
+    .changelog { list-style: none; margin: 0; }
+    .changelog li {
+      display: flex;
+      gap: 0.75rem;
+      align-items: baseline;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 0.9rem;
+      color: #2d3748;
+    }
+    .changelog li:last-child { border-bottom: none; }
+    .changelog .tag {
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 0.8rem;
+      background: #1e3a5f;
+      color: #7dd3fc;
+      padding: 0.15rem 0.55rem;
+      border-radius: 5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .changelog .date {
+      color: #718096;
+      font-size: 0.82rem;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: #718096;
+      padding-bottom: 2rem;
+    }
+    footer a { color: #4a90d9; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>PFS Flagship Mocks</h1>
+  <p>
+    Based on Euclid Flagship2 &mdash;
+    <a href="https://arxiv.org/abs/2405.13495">Euclid Collaboration (2024)</a>
+    &bull; <a href="index.html">Download catalogues</a>
+  </p>
+  <div class="version-badge">v0.5</div>
+</header>
+
+<main>
+
+  <!-- Description -->
+  <section>
+    <div class="section-header"><h2>Description</h2></div>
+    <div class="section-body">
+      <p>The catalogues are in FITS binary table format. All data files are placed under
+      <code>data/</code>:</p>
+      <pre class="tree">data/
+├── FS2_PFS_Targets.fits              Parent target catalogue (octant)
+├── FS2_DM_M200c1e11.fits             Dark matter halo catalogue (octant)
+├── 30x30deg2_cutout/                 30×30 deg² (145 &lt; RA &lt; 175), with RSD
+│   ├── FS2_PFS_ELG_catalogue.fits
+│   └── FS2_PFS_random_00.fits … FS2_PFS_random_49.fits
+├── 30x30deg2_cutout_noRSD/           30×30 deg² (145 &lt; RA &lt; 175), without RSD
+│   ├── FS2_PFS_ELG_catalogue.fits
+│   └── FS2_PFS_random_00.fits … FS2_PFS_random_49.fits
+└── 30x30deg2_cutout2/                30×30 deg² (175 &lt; RA &lt; 205), with RSD
+    ├── FS2_PFS_ELG_catalogue.fits
+    └── FS2_PFS_random_00.fits … FS2_PFS_random_49.fits</pre>
+      <ul>
+        <li><code>FS2_PFS_Targets.fits</code> (4.3&nbsp;GB) — Parent target catalogue (~28.7M galaxies) from the
+          <a href="https://cosmohub.pic.es/catalogs/353">Euclid FS2 simulation on CosmoHub</a> before selection cuts.</li>
+        <li><code>FS2_DM_M200c1e11.fits</code> (105&nbsp;GB) — Dark matter halo catalogue of the Euclid FS2 octant
+          lightcone (1,146,481,739 haloes) with <code>m200c</code>&nbsp;&gt;&nbsp;10<sup>11</sup>&nbsp;M<sub>&#9737;</sub>/<i>h</i>.</li>
+        <li><code>FS2_PFS_ELG_catalogue.fits</code> (76&nbsp;MB) — ELG target catalogue (~3.2M galaxies) after
+          colour/magnitude and [O<small>II</small>] flux selection, cut out to a 30&times;30&nbsp;deg&sup2; region.</li>
+        <li><code>FS2_PFS_random_NN.fits</code> (50 files, 50&nbsp;MB each) — Random catalogues matching the geometry
+          and redshift distribution of the ELG catalogue.</li>
+      </ul>
+      <p style="margin-top:1rem">The three cutout directories provide the same selection.
+      <code>30x30deg2_cutout/</code> and <code>30x30deg2_cutout_noRSD/</code> cover the same region with and without
+      redshift-space distortions, and <code>30x30deg2_cutout2/</code> covers the adjacent region in RA.
+      All cutouts span 0&nbsp;&lt;&nbsp;DEC&nbsp;&lt;&nbsp;30.</p>
+      <div class="table-wrap" style="margin-top:0.6rem">
+        <table>
+          <thead>
+            <tr><th>Directory</th><th>RA range [deg]</th><th>Redshift <code>Z</code></th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>30x30deg2_cutout/</code></td><td>145&nbsp;&lt;&nbsp;RA&nbsp;&lt;&nbsp;175</td><td>Observed redshift, i.e. peculiar-velocity RSD <strong>included</strong></td></tr>
+            <tr><td><code>30x30deg2_cutout_noRSD/</code></td><td>145&nbsp;&lt;&nbsp;RA&nbsp;&lt;&nbsp;175</td><td>True redshift, i.e. real space, RSD <strong>not applied</strong></td></tr>
+            <tr><td><code>30x30deg2_cutout2/</code></td><td>175&nbsp;&lt;&nbsp;RA&nbsp;&lt;&nbsp;205</td><td>Observed redshift, i.e. peculiar-velocity RSD <strong>included</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Notes -->
+  <section>
+    <div class="section-header"><h2>Notes</h2></div>
+    <div class="section-body">
+      <p>The catalogues contain galaxies which pass colour/magnitude/flux cuts.
+      The current threshold of [O<small>II</small>] flux is S/N&nbsp;&gt;&nbsp;7.</p>
+      <p style="margin-top:0.7rem">The halo catalogue is a single ~105&nbsp;GB file; a resumable download client
+      (e.g. <code>wget -c</code> or <code>curl -C -</code>) is recommended.</p>
+    </div>
+  </section>
+
+  <!-- Data columns -->
+  <section>
+    <div class="section-header"><h2>Data Columns</h2></div>
+    <div class="section-body">
+
+      <h3>ELG catalogue &amp; random catalogues</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Column</th><th>Type</th><th>Description</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>RA</code></td><td>float32</td><td>Right Ascension [deg]</td></tr>
+            <tr><td><code>DEC</code></td><td>float32</td><td>Declination [deg]</td></tr>
+            <tr><td><code>Z</code></td><td>float32</td><td>Redshift (observed in <code>30x30deg2_cutout/</code> and <code>30x30deg2_cutout2/</code>, true in <code>30x30deg2_cutout_noRSD/</code>)</td></tr>
+            <tr><td><code>NZ</code></td><td>float32</td><td>Galaxy number density n(z)</td></tr>
+            <tr><td><code>ID</code></td><td>int64</td><td>Halo ID, corresponding to <code>halo_id</code> in the parent catalogue (ELG catalogue only)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:0.9rem; margin-top:0.8rem"><code>ID</code> is not unique, because galaxies in the same halo
+      share it. To match individual galaxies to the parent catalogue, use <code>ID</code> together with
+      <code>RA</code> and <code>DEC</code>.</p>
+
+      <h3>Parent catalogue (<code>FS2_PFS_Targets.fits</code>)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Column</th><th>Type</th><th>Description</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>halo_id</code></td><td>int64</td><td>Halo ID</td></tr>
+            <tr><td><code>galaxy_id</code></td><td>int64</td><td>Galaxy ID</td></tr>
+            <tr><td><code>kind</code></td><td>int8</td><td>Galaxy type [0=CENTRAL; 1=SATELLITE; 2=QSO; 3=HIGH REDSHIFT]</td></tr>
+            <tr><td><code>ra_gal</code></td><td>float32</td><td>Right Ascension [deg]</td></tr>
+            <tr><td><code>dec_gal</code></td><td>float32</td><td>Declination [deg]</td></tr>
+            <tr><td><code>true_redshift_gal</code></td><td>float32</td><td>True redshift</td></tr>
+            <tr><td><code>observed_redshift_gal</code></td><td>float32</td><td>Observed redshift</td></tr>
+            <tr><td><code>x_gal</code></td><td>float32</td><td>Comoving x-coordinate [Mpc/h]</td></tr>
+            <tr><td><code>y_gal</code></td><td>float32</td><td>Comoving y-coordinate [Mpc/h]</td></tr>
+            <tr><td><code>z_gal</code></td><td>float32</td><td>Comoving z-coordinate [Mpc/h]</td></tr>
+            <tr><td><code>vx_gal</code></td><td>float32</td><td>Peculiar velocity x-component [km/s]</td></tr>
+            <tr><td><code>vy_gal</code></td><td>float32</td><td>Peculiar velocity y-component [km/s]</td></tr>
+            <tr><td><code>vz_gal</code></td><td>float32</td><td>Peculiar velocity z-component [km/s]</td></tr>
+            <tr><td><code>r_gal</code></td><td>float32</td><td>Distance from halo centre [Mpc/h]</td></tr>
+            <tr><td><code>vlos_gal_in_halo</code></td><td>float32</td><td>Line-of-sight velocity within halo [km/s]</td></tr>
+            <tr><td><code>log_stellar_mass</code></td><td>float32</td><td>log<sub>10</sub>(M&#9733;/M&#9737;)</td></tr>
+            <tr><td><code>log_sfr</code></td><td>float32</td><td>log<sub>10</sub>(SFR / [M&#9737;&nbsp;yr<sup>&minus;1</sup>])</td></tr>
+            <tr><td><code>logf_o2_model1</code></td><td>float32</td><td>log<sub>10</sub>([O<small>II</small>] flux, model&nbsp;1, intrinsic) [erg/s/cm&sup2;]</td></tr>
+            <tr><td><code>logf_o2_model1_ext</code></td><td>float32</td><td>log<sub>10</sub>([O<small>II</small>] flux, model&nbsp;1, dust-extincted) [erg/s/cm&sup2;]</td></tr>
+            <tr><td><code>logf_o2_model3</code></td><td>float32</td><td>log<sub>10</sub>([O<small>II</small>] flux, model&nbsp;3, intrinsic) [erg/s/cm&sup2;]</td></tr>
+            <tr><td><code>logf_o2_model3_ext</code></td><td>float32</td><td>log<sub>10</sub>([O<small>II</small>] flux, model&nbsp;3, dust-extincted) [erg/s/cm&sup2;]</td></tr>
+            <tr><td><code>subaru_hsc_i2_el_model3_ext</code></td><td>float32</td><td>HSC i2-band flux density (model&nbsp;3, with extinction) [erg/s/cm&sup2;/Hz]</td></tr>
+            <tr><td><code>subaru_hsc_g_el_model3_ext</code></td><td>float32</td><td>HSC g-band flux density (model&nbsp;3, with extinction) [erg/s/cm&sup2;/Hz]</td></tr>
+            <tr><td><code>subaru_hsc_r2_el_model3_ext</code></td><td>float32</td><td>HSC r2-band flux density (model&nbsp;3, with extinction) [erg/s/cm&sup2;/Hz]</td></tr>
+            <tr><td><code>subaru_hsc_y_el_model3_ext</code></td><td>float32</td><td>HSC y-band flux density (model&nbsp;3, with extinction) [erg/s/cm&sup2;/Hz]</td></tr>
+            <tr><td><code>subaru_hsc_z_el_model3_ext</code></td><td>float32</td><td>HSC z-band flux density (model&nbsp;3, with extinction) [erg/s/cm&sup2;/Hz]</td></tr>
+            <tr><td><code>mag_i2</code></td><td>float64</td><td>HSC i2-band AB magnitude</td></tr>
+            <tr><td><code>mag_g</code></td><td>float64</td><td>HSC g-band AB magnitude</td></tr>
+            <tr><td><code>mag_r2</code></td><td>float64</td><td>HSC r2-band AB magnitude</td></tr>
+            <tr><td><code>mag_z</code></td><td>float64</td><td>HSC z-band AB magnitude</td></tr>
+            <tr><td><code>mag_y</code></td><td>float64</td><td>HSC y-band AB magnitude</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Dark matter halo catalogue (<code>FS2_DM_M200c1e11.fits</code>)</h3>
+      <p style="font-size:0.9rem">Extracted from the CosmoHub table <code>euclid_fs2_halo_dr_v1_0</code> with
+      <code>m200c&nbsp;&gt;&nbsp;1e11</code>. Positions are comoving Cartesian coordinates of the octant
+      lightcone (all coordinates positive).</p>
+      <div class="table-wrap" style="margin-top:0.6rem">
+        <table>
+          <thead>
+            <tr><th>Column</th><th>Type</th><th>Description</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>halo_id</code></td><td>int64</td><td>Halo ID</td></tr>
+            <tr><td><code>pid</code></td><td>int64</td><td>ID of the parent halo (&minus;1 for distinct haloes)</td></tr>
+            <tr><td><code>mvir</code></td><td>float32</td><td>Virial mass [M<sub>&#9737;</sub>/<i>h</i>]</td></tr>
+            <tr><td><code>rvir</code></td><td>float32</td><td>Virial radius [kpc/h]</td></tr>
+            <tr><td><code>vmax</code></td><td>float32</td><td>Maximum circular velocity [km/s]</td></tr>
+            <tr><td><code>rvmax</code></td><td>float32</td><td>Radius at which the circular velocity peaks [kpc/h]</td></tr>
+            <tr><td><code>vrms</code></td><td>float32</td><td>Velocity dispersion [km/s]</td></tr>
+            <tr><td><code>x</code></td><td>float32</td><td>Comoving x-coordinate [Mpc/h]</td></tr>
+            <tr><td><code>y</code></td><td>float32</td><td>Comoving y-coordinate [Mpc/h]</td></tr>
+            <tr><td><code>z</code></td><td>float32</td><td>Comoving z-coordinate [Mpc/h]</td></tr>
+            <tr><td><code>vx</code></td><td>float32</td><td>Peculiar velocity x-component [km/s]</td></tr>
+            <tr><td><code>vy</code></td><td>float32</td><td>Peculiar velocity y-component [km/s]</td></tr>
+            <tr><td><code>vz</code></td><td>float32</td><td>Peculiar velocity z-component [km/s]</td></tr>
+            <tr><td><code>m200c</code></td><td>float32</td><td>Mass within 200&times; critical density [M<sub>&#9737;</sub>/<i>h</i>]</td></tr>
+            <tr><td><code>m200b</code></td><td>float32</td><td>Mass within 200&times; background density [M<sub>&#9737;</sub>/<i>h</i>]</td></tr>
+            <tr><td><code>m500c</code></td><td>float32</td><td>Mass within 500&times; critical density [M<sub>&#9737;</sub>/<i>h</i>]</td></tr>
+            <tr><td><code>m2500c</code></td><td>float32</td><td>Mass within 2500&times; critical density [M<sub>&#9737;</sub>/<i>h</i>]</td></tr>
+            <tr><td><code>rs</code></td><td>float32</td><td>NFW scale radius [kpc/h]</td></tr>
+            <tr><td><code>jx</code></td><td>float32</td><td>Angular momentum x-component [(M<sub>&#9737;</sub>/<i>h</i>)(Mpc/h)(km/s)]</td></tr>
+            <tr><td><code>jy</code></td><td>float32</td><td>Angular momentum y-component [(M<sub>&#9737;</sub>/<i>h</i>)(Mpc/h)(km/s)]</td></tr>
+            <tr><td><code>jz</code></td><td>float32</td><td>Angular momentum z-component [(M<sub>&#9737;</sub>/<i>h</i>)(Mpc/h)(km/s)]</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:0.9rem; margin-top:0.8rem">Note that <code>m500c</code> and <code>m2500c</code> are zero
+      for haloes where the corresponding overdensity radius is not resolved. The FITS file carries no
+      <code>TUNIT</code> keywords; the units above follow the Rockstar convention adopted by the Euclid FS2
+      halo data release.</p>
+
+    </div>
+  </section>
+
+  <!-- Change log -->
+  <section>
+    <div class="section-header"><h2>Change Log</h2></div>
+    <div class="section-body">
+      <ul class="changelog">
+        <li>
+          <span class="tag">v0.5</span>
+          <span class="date">2 Nov 2026</span>
+          <span>Added the <code>30x30deg2_cutout2/</code> cutout catalogues (175&nbsp;&lt;&nbsp;RA&nbsp;&lt;&nbsp;205)
+          and the <code>ID</code> column in the ELG catalogues.</span>
+        </li>
+        <li>
+          <span class="tag">v0.4</span>
+          <span class="date">30 Jul 2026</span>
+          <span>Added the dark matter halo catalogue and the no-RSD cutout catalogues.
+          All data files are reorganised under <code>data/</code>.</span>
+        </li>
+        <li>
+          <span class="tag">v0.3.1</span>
+          <span class="date">25 Jun 2026</span>
+          <span>The target selection and the [O<small>II</small>] flux cut is updated.</span>
+        </li>
+        <li>
+          <span class="tag">v0.3</span>
+          <span class="date">16 Jun 2026</span>
+          <span>The parent catalogue is switched to Euclid FS2.</span>
+        </li>
+        <li>
+          <span class="tag">v0.2</span>
+          <span class="date">19 Aug 2025</span>
+          <span>Added selection flag and galaxy type with refined colour and flux cuts.</span>
+        </li>
+        <li>
+          <span class="tag">v0.1</span>
+          <span class="date">16 Jun 2025</span>
+          <span>Initial release.</span>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Contact: Ken Osato &lt;<a href="mailto:ken.osato@chiba-u.jp">ken.osato@chiba-u.jp</a>&gt;
+</footer>
+
+</body>
+</html>
